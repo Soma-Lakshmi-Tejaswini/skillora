@@ -1,0 +1,6 @@
+{
+  "name": "Skillora",
+  "description": "AI-powered career development ecosystem guiding students from self-discovery and skill verification to projects, opportunities, and career readiness.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
