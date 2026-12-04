@@ -108,7 +108,7 @@ export const PublicSharePage: React.FC<{ slug: string }> = ({ slug }) => {
             >
               Skillora
             </button>
-            <span className="text-xs text-slate-500">· Public Career Portfolio &amp; Skill Passport</span>
+            <span className="text-xs text-slate-400">· Public Career Portfolio &amp; Skill Passport</span>
           </div>
 
           <div className="flex items-center gap-2.5">

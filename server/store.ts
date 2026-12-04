@@ -41,7 +41,11 @@ interface StoreData {
 }
 
 const DATA_DIR = path.resolve(process.cwd(), 'data');
-const DB_FILE = path.join(DATA_DIR, 'skillora-db.json');
+const DEFAULT_DB_FILE = path.join(DATA_DIR, 'skillora-db.json');
+
+function resolveDbFile(): string {
+  return process.env.SKILLORA_DB_FILE || DEFAULT_DB_FILE;
+}
 
 const ROLE_CORE_SKILLS: Record<string, string[]> = {
   'AI Engineer': ['Python', 'Machine Learning', 'LLM Prompting', 'PyTorch', 'REST APIs', 'SQL', 'Git'],
@@ -610,18 +614,23 @@ function verifyPassword(password: string, salt: string, expectedHash: string): b
   return crypto.timingSafeEqual(a, b);
 }
 
-class LocalStore {
+export class LocalStore {
   private data: StoreData;
+  private readonly dbFile: string;
+  private saveTimer: ReturnType<typeof setTimeout> | null = null;
+  private isWriting = false;
+  private pendingWrite = false;
 
-  constructor() {
+  constructor(customDbFile?: string) {
+    this.dbFile = customDbFile || resolveDbFile();
     this.data = this.load();
     this.ensureExampleRecords();
   }
 
   private load(): StoreData {
     try {
-      if (fs.existsSync(DB_FILE)) {
-        const raw = fs.readFileSync(DB_FILE, 'utf-8');
+      if (fs.existsSync(this.dbFile)) {
+        const raw = fs.readFileSync(this.dbFile, 'utf-8');
         const parsed = JSON.parse(raw) as StoreData;
         return {
           users: parsed.users ?? {},
@@ -708,9 +717,118 @@ class LocalStore {
 
   private ensureExampleRecords(): void {
     let changed = false;
+    const template = createExampleStudentTwin();
     if (!this.data.twins[EXAMPLE_STUDENT_ID]) {
-      this.data.twins[EXAMPLE_STUDENT_ID] = createExampleStudentTwin();
+      this.data.twins[EXAMPLE_STUDENT_ID] = template;
       changed = true;
+    } else {
+      const existing = this.data.twins[EXAMPLE_STUDENT_ID];
+      const existingOppIds = new Set(existing.opportunities.map((o) => o.id));
+      for (const opp of template.opportunities) {
+        const typeCount = existing.opportunities.filter(
+          (o) => o.opportunityType === opp.opportunityType
+        ).length;
+        if (!existingOppIds.has(opp.id) && typeCount < 3) {
+          existing.opportunities.push(opp);
+          existingOppIds.add(opp.id);
+          changed = true;
+        }
+      }
+      if (existing.opportunitySearchSources.length === 0 && template.opportunitySearchSources.length > 0) {
+        existing.opportunitySearchSources = template.opportunitySearchSources;
+        changed = true;
+      }
+      for (const [k, v] of Object.entries(template.opportunityAnalyses)) {
+        if (!existing.opportunityAnalyses[k]) {
+          existing.opportunityAnalyses[k] = v;
+          changed = true;
+        }
+      }
+      if (template.companyInsights) {
+        const prevInsights = existing.companyInsights ?? {};
+        for (const [k, v] of Object.entries(template.companyInsights)) {
+          if (!prevInsights[k]) {
+            prevInsights[k] = v;
+            changed = true;
+          }
+        }
+        existing.companyInsights = prevInsights;
+      }
+      if (!existing.streamExplorerResult && template.streamExplorerResult) {
+        existing.streamExplorerResult = template.streamExplorerResult;
+        changed = true;
+      }
+      if (!existing.activeChallenge && existing.challengeHistory.length <= 2 && template.activeChallenge) {
+        existing.activeChallenge = template.activeChallenge;
+        changed = true;
+      }
+      if (template.projectSuggestions) {
+        const existingSugIds = new Set((existing.projectSuggestions ?? []).map((s) => s.id));
+        const list = existing.projectSuggestions ?? [];
+        for (const sug of template.projectSuggestions) {
+          if (!existingSugIds.has(sug.id) && list.length < 3) {
+            list.push(sug);
+            changed = true;
+          }
+        }
+        existing.projectSuggestions = list;
+      }
+      if (template.projectDocs) {
+        const docs = existing.projectDocs ?? {};
+        for (const [k, v] of Object.entries(template.projectDocs)) {
+          if (!docs[k]) {
+            docs[k] = v;
+            changed = true;
+          }
+        }
+        existing.projectDocs = docs;
+      }
+      if (template.coverLetters) {
+        const clIds = new Set((existing.coverLetters ?? []).map((c) => c.id));
+        const list = existing.coverLetters ?? [];
+        for (const cl of template.coverLetters) {
+          if (!clIds.has(cl.id) && list.length < 2) {
+            list.push(cl);
+            changed = true;
+          }
+        }
+        existing.coverLetters = list;
+      }
+      if (!existing.applications.some((a) => a.opportunityType === 'Hackathon')) {
+        const appIds = new Set(existing.applications.map((a) => a.id));
+        for (const appItem of template.applications) {
+          if (!appIds.has(appItem.id)) {
+            existing.applications.push(appItem);
+            changed = true;
+          }
+        }
+      }
+      if (existing.roadmap && template.roadmap) {
+        if ((existing.roadmap.learningVideos?.length ?? 0) < 4 && template.roadmap.learningVideos) {
+          const vidIds = new Set((existing.roadmap.learningVideos ?? []).map((v) => v.id));
+          const list = existing.roadmap.learningVideos ?? [];
+          for (const vid of template.roadmap.learningVideos) {
+            if (!vidIds.has(vid.id) && list.length < 4) {
+              list.push(vid);
+              changed = true;
+            }
+          }
+          existing.roadmap.learningVideos = list;
+        }
+        if (!existing.roadmap.adaptiveNote && template.roadmap.adaptiveNote) {
+          existing.roadmap.adaptiveNote = template.roadmap.adaptiveNote;
+          existing.roadmap.lastAdaptedAt = template.roadmap.lastAdaptedAt;
+          changed = true;
+        }
+      }
+      if (!existing.linkedinProfile && template.linkedinProfile) {
+        existing.linkedinProfile = template.linkedinProfile;
+        changed = true;
+      }
+      if (!existing.weeklyActionPlan && template.weeklyActionPlan) {
+        existing.weeklyActionPlan = template.weeklyActionPlan;
+        changed = true;
+      }
     }
     for (const peer of createExamplePeers()) {
       if (!this.data.twins[peer.id]) {
@@ -750,10 +868,36 @@ class LocalStore {
   }
 
   private save(): void {
-    if (!fs.existsSync(DATA_DIR)) {
-      fs.mkdirSync(DATA_DIR, { recursive: true });
+    if ((process.env.NODE_ENV === 'test' || process.env.VITEST) && !process.env.SKILLORA_DB_FILE) {
+      return;
     }
-    fs.writeFileSync(DB_FILE, JSON.stringify(this.data, null, 2), 'utf-8');
+    if (this.saveTimer) {
+      clearTimeout(this.saveTimer);
+    }
+    this.saveTimer = setTimeout(() => {
+      void this.flushAsync();
+    }, 50);
+  }
+
+  public async flushAsync(): Promise<void> {
+    if (this.isWriting) {
+      this.pendingWrite = true;
+      return;
+    }
+    this.isWriting = true;
+    try {
+      const dir = path.dirname(this.dbFile);
+      await fs.promises.mkdir(dir, { recursive: true });
+      await fs.promises.writeFile(this.dbFile, JSON.stringify(this.data, null, 2), 'utf-8');
+    } catch (err) {
+      console.error('Failed to persist Skillora store:', err);
+    } finally {
+      this.isWriting = false;
+      if (this.pendingWrite) {
+        this.pendingWrite = false;
+        void this.flushAsync();
+      }
+    }
   }
 
   public signup(name: string, email: string, password: string): { token: string; twin: StudentTwin } {
@@ -905,9 +1049,9 @@ class LocalStore {
     const twin = this.data.twins[session.userId];
     if (!twin) return null;
     const changed = this.normalizeTwin(twin);
-    twin.readiness = computeReadiness(twin);
-    twin.notifications = buildSyncedAlerts(twin);
-    if (changed) {
+    if (changed || !twin.readiness || !Array.isArray(twin.notifications)) {
+      twin.readiness = computeReadiness(twin);
+      twin.notifications = buildSyncedAlerts(twin);
       this.save();
     }
     return twin;
@@ -916,9 +1060,11 @@ class LocalStore {
   public getExampleTwin(): StudentTwin {
     this.ensureExampleRecords();
     const twin = this.data.twins[EXAMPLE_STUDENT_ID];
-    this.normalizeTwin(twin);
-    twin.readiness = computeReadiness(twin);
-    twin.notifications = buildSyncedAlerts(twin);
+    const changed = this.normalizeTwin(twin);
+    if (changed || !twin.readiness || !Array.isArray(twin.notifications)) {
+      twin.readiness = computeReadiness(twin);
+      twin.notifications = buildSyncedAlerts(twin);
+    }
     return twin;
   }
 

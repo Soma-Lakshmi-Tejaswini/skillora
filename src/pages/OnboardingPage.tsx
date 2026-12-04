@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Check, Plus, X } from 'lucide-react';
 import { useSkillora } from '../context/SkilloraContext';
-import type { ExperienceLevel, StudentTwin, WorkMode } from '../types/skillora';
+import type { EducationStage, ExperienceLevel, StudentTwin, WorkMode } from '../types/skillora';
 
 const CAREER_OPTIONS = [
   'AI Engineer',
@@ -32,6 +32,9 @@ export const OnboardingPage: React.FC = () => {
   const { twin, apiFetch, updateTwinState, setActivePage } = useSkillora();
 
   const [name, setName] = useState(twin?.name || '');
+  const [educationStage, setEducationStage] = useState<EducationStage>(
+    twin?.educationStage || 'Undergraduate'
+  );
   const [education, setEducation] = useState(twin?.education || 'B.Tech Computer Science');
   const [year, setYear] = useState(twin?.year || '3rd Year');
   const [careerGoal, setCareerGoal] = useState(twin?.careerGoal || 'AI Engineer');
@@ -81,6 +84,7 @@ export const OnboardingPage: React.FC = () => {
         method: 'PUT',
         body: JSON.stringify({
           name,
+          educationStage,
           education,
           degree: education,
           year,
@@ -147,6 +151,23 @@ export const OnboardingPage: React.FC = () => {
             </div>
 
             <div className="space-y-1.5">
+              <label className="block text-xs font-medium text-slate-300" htmlFor="ob-stage">
+                Education Stage
+              </label>
+              <select
+                id="ob-stage"
+                value={educationStage}
+                onChange={(e) => setEducationStage(e.target.value as EducationStage)}
+                className="w-full px-3.5 py-2.5 rounded-lg bg-[#070B14] border border-slate-800 text-sm text-slate-100 focus-visible:ring-2 focus-visible:ring-indigo-400"
+              >
+                <option value="Class 10">Class 10</option>
+                <option value="Intermediate (11th-12th)">Intermediate (11th-12th)</option>
+                <option value="Undergraduate">Undergraduate</option>
+                <option value="Graduate">Graduate</option>
+              </select>
+            </div>
+
+            <div className="space-y-1.5">
               <label className="block text-xs font-medium text-slate-300" htmlFor="ob-edu">
                 Degree &amp; Education
               </label>
@@ -156,7 +177,7 @@ export const OnboardingPage: React.FC = () => {
                 required
                 value={education}
                 onChange={(e) => setEducation(e.target.value)}
-                placeholder="e.g., B.Tech Computer Science"
+                placeholder="e.g., B.Tech Computer Science or Class 10 / MPC"
                 className="w-full px-3.5 py-2.5 rounded-lg bg-[#070B14] border border-slate-800 text-sm text-slate-100 focus:outline-none focus:border-indigo-500"
               />
             </div>
@@ -262,9 +283,12 @@ export const OnboardingPage: React.FC = () => {
           </div>
 
           <div className="space-y-2.5">
-            <label className="block text-xs font-medium text-slate-300">Current Skills</label>
+            <label htmlFor="ob-skill-input" className="block text-xs font-medium text-slate-300">
+              Current Skills
+            </label>
             <div className="flex gap-2">
               <input
+                id="ob-skill-input"
                 type="text"
                 value={skillInput}
                 onChange={(e) => setSkillInput(e.target.value)}

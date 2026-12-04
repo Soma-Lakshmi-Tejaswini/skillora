@@ -179,7 +179,7 @@ export const SimulatorPage: React.FC = () => {
 
       {!sim ? (
         <div className="p-10 rounded-xl bg-[#0E1525] border border-dashed border-slate-800 text-center space-y-2">
-          <GitCompare className="w-8 h-8 text-slate-500 mx-auto" />
+          <GitCompare className="w-8 h-8 text-slate-400 mx-auto" />
           <h3 className="text-sm font-semibold text-slate-200">No Career Simulation Run Yet</h3>
           <p className="text-xs text-slate-400 max-w-md mx-auto">
             Choose career paths and adjust your weekly study commitment above to model milestones and readiness timelines.
@@ -290,7 +290,7 @@ export const SimulatorPage: React.FC = () => {
                   </div>
                 </div>
 
-                <p className="text-[11px] text-slate-500 pt-2 border-t border-slate-800/60">
+                <p className="text-[11px] text-slate-400 pt-2 border-t border-slate-800/60">
                   {path.outlookNote}
                 </p>
               </div>

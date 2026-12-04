@@ -1,11 +1,16 @@
 import React, { useState } from 'react';
 import {
+  Check,
   CheckCircle2,
   Circle,
   Compass,
+  Copy,
   Edit3,
+  ExternalLink,
+  FileCode2,
   FlaskConical,
   FolderGit2,
+  GitBranch,
   HelpCircle,
   Loader2,
   Plus,
@@ -18,6 +23,7 @@ import { useSkillora } from '../context/SkilloraContext';
 import type {
   ExperienceLevel,
   LabProject,
+  ProjectDocBundle,
   ProjectGuideEntry,
   ProjectSuggestionItem,
   StudentTwin,
@@ -76,6 +82,9 @@ export const ProjectLabPage: React.FC = () => {
   const [editDesc, setEditDesc] = useState('');
   const [editTech, setEditTech] = useState('');
   const [editSaving, setEditSaving] = useState(false);
+
+  const [docLoading, setDocLoading] = useState(false);
+  const [copiedReadme, setCopiedReadme] = useState(false);
 
   const [error, setError] = useState<string | null>(null);
 
@@ -216,6 +225,38 @@ export const ProjectLabPage: React.FC = () => {
     }
   };
 
+  const handleGenerateDocsAndOss = async () => {
+    if (!activeProject) return;
+    setError(null);
+    try {
+      setDocLoading(true);
+      const res = await apiFetch<{ twin: StudentTwin; docs: ProjectDocBundle }>(
+        `/api/projects/${activeProject.id}/readme-opensource`,
+        {
+          method: 'POST',
+          body: JSON.stringify({}),
+        }
+      );
+      updateTwinState(res.twin);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : 'Could not generate GitHub README & open-source matches.'
+      );
+    } finally {
+      setDocLoading(false);
+    }
+  };
+
+  const handleCopyReadme = async (markdown: string) => {
+    try {
+      await navigator.clipboard.writeText(markdown);
+      setCopiedReadme(true);
+      setTimeout(() => setCopiedReadme(false), 1800);
+    } catch {
+      // Clipboard API fallback ignored in non-secure test context
+    }
+  };
+
   const handleAddCustomProject = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -337,6 +378,7 @@ export const ProjectLabPage: React.FC = () => {
         <form onSubmit={handleSuggestProjects} className="flex flex-col sm:flex-row gap-3">
           <input
             type="text"
+            aria-label="Interest topics for project suggestions"
             value={interestFocus}
             onChange={(e) => setInterestFocus(e.target.value)}
             placeholder="Your interests (e.g., Healthcare AI, FinTech, Interactive Web Apps, Sustainability)"
@@ -562,7 +604,7 @@ export const ProjectLabPage: React.FC = () => {
 
       {twin.projects.length === 0 ? (
         <div className="p-10 rounded-xl bg-[#0E1525] border border-dashed border-slate-800 text-center space-y-2">
-          <FlaskConical className="w-8 h-8 text-slate-500 mx-auto" />
+          <FlaskConical className="w-8 h-8 text-slate-400 mx-auto" />
           <h3 className="text-sm font-semibold text-slate-200">Your Project Lab is Empty</h3>
           <p className="text-xs text-slate-400 max-w-md mx-auto">
             Click &ldquo;Suggest Projects for My Interests&rdquo; or generate a custom project above to start building with step-by-step AI guidance.
@@ -651,6 +693,7 @@ export const ProjectLabPage: React.FC = () => {
                     <input
                       type="text"
                       required
+                      aria-label="Edit project title"
                       value={editTitle}
                       onChange={(e) => setEditTitle(e.target.value)}
                       className="w-full px-3 py-2 rounded-lg bg-[#0E1525] border border-slate-800 text-xs text-slate-100"
@@ -658,12 +701,14 @@ export const ProjectLabPage: React.FC = () => {
                     <textarea
                       rows={3}
                       required
+                      aria-label="Edit project description"
                       value={editDesc}
                       onChange={(e) => setEditDesc(e.target.value)}
                       className="w-full px-3 py-2 rounded-lg bg-[#0E1525] border border-slate-800 text-xs text-slate-100"
                     />
                     <input
                       type="text"
+                      aria-label="Edit project tech stack"
                       value={editTech}
                       onChange={(e) => setEditTech(e.target.value)}
                       placeholder="Comma-separated stack"
@@ -722,12 +767,12 @@ export const ProjectLabPage: React.FC = () => {
                       {ms.completed ? (
                         <CheckCircle2 className="w-4 h-4 text-emerald-400 mt-0.5 shrink-0" />
                       ) : (
-                        <Circle className="w-4 h-4 text-slate-500 mt-0.5 shrink-0" />
+                        <Circle className="w-4 h-4 text-slate-400 mt-0.5 shrink-0" />
                       )}
                       <div>
                         <div
                           className={`text-xs font-semibold ${
-                            ms.completed ? 'line-through text-slate-500' : 'text-slate-100'
+                            ms.completed ? 'line-through text-slate-400' : 'text-slate-100'
                           }`}
                         >
                           {ms.title}
@@ -768,6 +813,7 @@ export const ProjectLabPage: React.FC = () => {
                 <form onSubmit={handleSubmitGuideQuestion} className="flex flex-col sm:flex-row gap-2.5">
                   <input
                     type="text"
+                    aria-label="Ask a build guide question"
                     value={guideQuestion}
                     onChange={(e) => setGuideQuestion(e.target.value)}
                     placeholder="Ask anything about building this project (e.g., How should I structure the API or database schema?)"
@@ -921,6 +967,123 @@ export const ProjectLabPage: React.FC = () => {
                   </div>
                 </div>
               )}
+
+              {/* GitHub README Generator & Open-Source Contribution Finder */}
+              {(() => {
+                const docBundle = twin.projectDocs?.[activeProject.id];
+                return (
+                  <div className="p-6 rounded-xl bg-[#0E1525] border border-slate-800/90 space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="space-y-1">
+                        <div className="text-xs font-medium text-cyan-400 flex items-center gap-1.5">
+                          <GitBranch className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>Portfolio Publishing &amp; Open-Source Bridge</span>
+                        </div>
+                        <h4 className="text-sm font-semibold text-slate-100">
+                          GitHub README Generator &amp; Open-Source Contribution Finder
+                        </h4>
+                        <p className="text-xs text-slate-400">
+                          Generate a recruiter-ready README.md for this build and discover beginner-friendly open-source repositories aligned to its stack.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={docLoading}
+                        onClick={handleGenerateDocsAndOss}
+                        className="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-60 text-xs font-semibold text-white flex items-center gap-1.5 whitespace-nowrap"
+                      >
+                        {docLoading ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                        ) : (
+                          <FileCode2 className="w-3.5 h-3.5" aria-hidden="true" />
+                        )}
+                        <span>
+                          {docBundle
+                            ? 'Regenerate README & OSS Matches'
+                            : 'Generate README & Open-Source Matches'}
+                        </span>
+                      </button>
+                    </div>
+
+                    {docBundle && (
+                      <div className="space-y-4 pt-3 border-t border-slate-800/80">
+                        <div className="space-y-2">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-semibold text-slate-200">
+                              Generated README.md
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => handleCopyReadme(docBundle.readmeMarkdown)}
+                              className="px-3 py-1 rounded-md bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-200 flex items-center gap-1.5"
+                            >
+                              {copiedReadme ? (
+                                <Check className="w-3.5 h-3.5 text-emerald-400" aria-hidden="true" />
+                              ) : (
+                                <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                              )}
+                              <span>{copiedReadme ? 'Copied README' : 'Copy Markdown'}</span>
+                            </button>
+                          </div>
+                          <pre className="p-4 rounded-lg bg-[#070B14] border border-slate-800 text-xs text-slate-200 font-mono whitespace-pre-wrap max-h-72 overflow-y-auto leading-relaxed">
+                            {docBundle.readmeMarkdown}
+                          </pre>
+                        </div>
+
+                        {docBundle.openSourceMatches.length > 0 && (
+                          <div className="space-y-2.5">
+                            <div className="text-xs font-semibold text-cyan-300">
+                              Recommended Open-Source Repositories to Contribute Next
+                            </div>
+                            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                              {docBundle.openSourceMatches.map((repo) => {
+                                const searchUrl = `https://github.com/search?q=${encodeURIComponent(repo.repoName.split(' ')[0])}`;
+                                return (
+                                  <div
+                                    key={repo.repoName}
+                                    className="p-4 rounded-lg bg-[#070B14] border border-slate-800 space-y-2 flex flex-col justify-between"
+                                  >
+                                    <div className="space-y-1.5">
+                                      <div className="flex items-center justify-between gap-2">
+                                        <span className="text-xs font-semibold text-slate-100 font-mono truncate">
+                                          {repo.repoName}
+                                        </span>
+                                      </div>
+                                      <div className="text-[11px] font-medium text-emerald-300">
+                                        {repo.focusArea}
+                                      </div>
+                                      <p className="text-xs text-slate-400 leading-relaxed">
+                                        {repo.whyItFits}
+                                      </p>
+                                      <div className="text-[11px] text-indigo-300">
+                                        Starter task: {repo.starterTask}
+                                      </div>
+                                    </div>
+                                    <div className="pt-2 border-t border-slate-800/80 flex items-center justify-between gap-2 text-[11px]">
+                                      <span className="text-slate-400 truncate">
+                                        {repo.techStack.slice(0, 3).join(' · ')}
+                                      </span>
+                                      <a
+                                        href={searchUrl}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="text-cyan-300 hover:text-cyan-200 inline-flex items-center gap-1 shrink-0"
+                                      >
+                                        <span>Explore</span>
+                                        <ExternalLink className="w-3 h-3" aria-hidden="true" />
+                                      </a>
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
             </div>
           )}
         </div>

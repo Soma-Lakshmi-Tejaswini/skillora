@@ -179,7 +179,7 @@ export const AssessmentPage: React.FC = () => {
 
           {!gapReport ? (
             <div className="p-10 rounded-xl bg-[#0E1525] border border-dashed border-slate-800 text-center space-y-2">
-              <Target className="w-8 h-8 text-slate-500 mx-auto" />
+              <Target className="w-8 h-8 text-slate-400 mx-auto" />
               <h3 className="text-sm font-semibold text-slate-200">No Skill Gap Report Yet</h3>
               <p className="text-xs text-slate-400 max-w-md mx-auto">
                 Click &ldquo;Analyze Skill Gaps&rdquo; to compare your current Digital Twin skills against {targetRole} requirements.

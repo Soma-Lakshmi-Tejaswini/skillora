@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Award,
   Bell,
@@ -136,6 +136,18 @@ export const WorkspaceShell: React.FC<{ children: React.ReactNode }> = ({ childr
   const [copiedKey, setCopiedKey] = useState<'profile' | 'app' | null>(null);
   const [togglingShare, setTogglingShare] = useState(false);
 
+  useEffect(() => {
+    if (!shareModalOpen && !mobileMenuOpen) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setShareModalOpen(false);
+        setMobileMenuOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [shareModalOpen, mobileMenuOpen]);
+
   const meta = PAGE_TITLES[activePage];
 
   const handleCopy = async (text: string, which: 'profile' | 'app') => {
@@ -212,7 +224,7 @@ export const WorkspaceShell: React.FC<{ children: React.ReactNode }> = ({ childr
       <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-5" aria-label="Workspace levels">
         {NAV_GROUPS.map((group) => (
           <div key={group.label}>
-            <div className="px-2.5 mb-1.5 text-[11px] font-semibold tracking-wide text-slate-500">
+            <div className="px-2.5 mb-1.5 text-[11px] font-semibold tracking-wide text-slate-400">
               {group.label}
             </div>
             <div className="space-y-0.5">
@@ -226,14 +238,18 @@ export const WorkspaceShell: React.FC<{ children: React.ReactNode }> = ({ childr
                   <button
                     key={item.id}
                     type="button"
+                    aria-current={isActive ? 'page' : undefined}
                     onClick={() => handleSelectPage(item.id)}
                     className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium transition-colors whitespace-nowrap ${
                       isActive
                         ? 'bg-indigo-500/15 text-indigo-200 border border-indigo-500/30'
-                        : 'text-slate-400 hover:text-slate-100 hover:bg-slate-800/50 border border-transparent'
+                        : 'text-slate-300 hover:text-slate-100 hover:bg-slate-800/50 border border-transparent'
                     }`}
                   >
-                    <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-cyan-400' : 'text-slate-500'}`} />
+                    <Icon
+                      aria-hidden="true"
+                      className={`w-4 h-4 shrink-0 ${isActive ? 'text-cyan-400' : 'text-slate-400'}`}
+                    />
                     <span className="truncate">{item.label}</span>
                   </button>
                 );
@@ -269,6 +285,13 @@ export const WorkspaceShell: React.FC<{ children: React.ReactNode }> = ({ childr
 
   return (
     <div className="min-h-screen bg-[#070B14] text-slate-100 flex">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:px-4 focus:py-2 focus:rounded-lg focus:bg-indigo-600 focus:text-white focus:text-xs focus:font-semibold"
+      >
+        Skip to main content
+      </a>
+
       {/* Desktop Sidebar */}
       <aside className="hidden lg:block w-64 shrink-0 sticky top-0 h-screen">
         {sidebarContent}
@@ -276,7 +299,13 @@ export const WorkspaceShell: React.FC<{ children: React.ReactNode }> = ({ childr
 
       {/* Mobile Drawer */}
       {mobileMenuOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden flex">
+        <div
+          id="mobile-nav-drawer"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Workspace navigation"
+          className="fixed inset-0 z-50 lg:hidden flex"
+        >
           <div
             className="fixed inset-0 bg-black/70"
             onClick={() => setMobileMenuOpen(false)}
@@ -295,8 +324,10 @@ export const WorkspaceShell: React.FC<{ children: React.ReactNode }> = ({ childr
               onClick={() => setMobileMenuOpen(true)}
               className="lg:hidden p-2 rounded-lg border border-slate-800 text-slate-300 hover:text-white"
               aria-label="Open navigation menu"
+              aria-expanded={mobileMenuOpen}
+              aria-controls="mobile-nav-drawer"
             >
-              <Menu className="w-4 h-4" />
+              <Menu className="w-4 h-4" aria-hidden="true" />
             </button>
             <div className="min-w-0">
               <div className="text-xs text-slate-400 truncate">{meta.level}</div>
@@ -311,9 +342,9 @@ export const WorkspaceShell: React.FC<{ children: React.ReactNode }> = ({ childr
               type="button"
               onClick={() => setActivePage('alerts')}
               className="px-3 py-2 rounded-lg text-xs font-medium border border-slate-700 hover:border-slate-500 text-slate-200 hover:text-white transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5"
-              aria-label="Open Smart Alerts"
+              aria-label={`Open Smart Alerts (${(twin?.notifications ?? []).filter((n) => !n.read && !n.dismissed).length} unread)`}
             >
-              <Bell className="w-3.5 h-3.5 text-cyan-400" />
+              <Bell className="w-3.5 h-3.5 text-cyan-400" aria-hidden="true" />
               <span className="font-mono tabular-nums">
                 {(twin?.notifications ?? []).filter((n) => !n.read && !n.dismissed).length}
               </span>
@@ -323,15 +354,17 @@ export const WorkspaceShell: React.FC<{ children: React.ReactNode }> = ({ childr
               onClick={() => setActivePage('landing')}
               className="px-3.5 py-2 rounded-lg text-xs font-medium border border-slate-700 hover:border-slate-500 text-slate-200 hover:text-white transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5"
             >
-              <Home className="w-3.5 h-3.5" />
+              <Home className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Home</span>
             </button>
             <button
               type="button"
               onClick={() => setShareModalOpen(true)}
+              aria-haspopup="dialog"
+              aria-expanded={shareModalOpen}
               className="px-3.5 py-2 rounded-lg text-xs font-medium border border-cyan-500/40 bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-200 transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5"
             >
-              <Share2 className="w-3.5 h-3.5" />
+              <Share2 className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Share Link</span>
             </button>
             <button
@@ -339,18 +372,23 @@ export const WorkspaceShell: React.FC<{ children: React.ReactNode }> = ({ childr
               onClick={() => setActivePage('mentor')}
               className="px-3.5 py-2 rounded-lg text-xs font-medium bg-indigo-600 hover:bg-indigo-500 text-white transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5"
             >
-              <Bot className="w-3.5 h-3.5" />
+              <Bot className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Ask Mentor</span>
             </button>
           </div>
         </header>
 
         {shareModalOpen && twin && (
-          <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="share-modal-title"
+            className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4"
+          >
             <div className="max-w-lg w-full rounded-xl bg-[#0E1525] border border-slate-800 p-6 space-y-5">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <h3 className="text-base font-bold text-slate-100">
+                  <h3 id="share-modal-title" className="text-base font-bold text-slate-100">
                     Public Shareable Links
                   </h3>
                   <p className="text-xs text-slate-400 mt-0.5">
@@ -377,6 +415,7 @@ export const WorkspaceShell: React.FC<{ children: React.ReactNode }> = ({ childr
                   <button
                     type="button"
                     disabled={togglingShare}
+                    aria-pressed={twin.isPubliclyShared !== false}
                     onClick={() => handleTogglePublicShare(twin.isPubliclyShared === false)}
                     className={`px-2.5 py-1 rounded text-[11px] font-medium border ${
                       twin.isPubliclyShared !== false
@@ -393,6 +432,7 @@ export const WorkspaceShell: React.FC<{ children: React.ReactNode }> = ({ childr
                     <input
                       type="text"
                       readOnly
+                      aria-label="Public portfolio and skill passport share URL"
                       value={getPublicShareUrl(twin.shareSlug)}
                       onFocus={(e) => e.currentTarget.select()}
                       className="w-full px-3 py-2 rounded-lg bg-[#0E1525] border border-slate-800 font-mono text-[11px] text-slate-200"
@@ -434,6 +474,7 @@ export const WorkspaceShell: React.FC<{ children: React.ReactNode }> = ({ childr
                 <input
                   type="text"
                   readOnly
+                  aria-label="Current application URL"
                   value={getSharedAppUrl()}
                   onFocus={(e) => e.currentTarget.select()}
                   className="w-full px-3 py-2 rounded-lg bg-[#0E1525] border border-slate-800 font-mono text-[11px] text-slate-300"
@@ -461,7 +502,11 @@ export const WorkspaceShell: React.FC<{ children: React.ReactNode }> = ({ childr
         )}
 
         {globalError && (
-          <div className="mx-4 sm:mx-8 mt-4 p-3.5 rounded-lg bg-rose-950/50 border border-rose-500/40 flex items-start justify-between gap-3">
+          <div
+            role="alert"
+            aria-live="polite"
+            className="mx-4 sm:mx-8 mt-4 p-3.5 rounded-lg bg-rose-950/50 border border-rose-500/40 flex items-start justify-between gap-3"
+          >
             <p className="text-xs sm:text-sm text-rose-200">{globalError}</p>
             <button
               type="button"
@@ -473,7 +518,11 @@ export const WorkspaceShell: React.FC<{ children: React.ReactNode }> = ({ childr
           </div>
         )}
 
-        <main className="flex-1 px-4 sm:px-8 py-6 max-w-[1280px] w-full mx-auto">
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className="flex-1 px-4 sm:px-8 py-6 max-w-[1280px] w-full mx-auto focus:outline-none"
+        >
           {children}
         </main>
       </div>

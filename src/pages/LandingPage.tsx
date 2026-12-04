@@ -83,6 +83,12 @@ export const LandingPage: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-[#070B14] text-slate-100">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:px-4 focus:py-2 focus:rounded-lg focus:bg-indigo-600 focus:text-white focus:text-xs focus:font-semibold"
+      >
+        Skip to main content
+      </a>
       {/* Strict 3-Zone Top Bar */}
       <header className="sticky top-0 z-40 bg-[#070B14]/90 backdrop-blur-md border-b border-slate-800/80">
         <div className="max-w-[1280px] mx-auto px-6 py-4 flex items-center justify-between gap-8">
@@ -94,7 +100,7 @@ export const LandingPage: React.FC = () => {
             Skillora
           </button>
 
-          <nav className="hidden md:flex items-center gap-7 text-sm font-medium text-slate-300">
+          <nav aria-label="Primary sections" className="hidden md:flex items-center gap-7 text-sm font-medium text-slate-300">
             <a href="#pillars" className="hover:text-white transition-colors whitespace-nowrap shrink-0">
               Six Pillars
             </a>
@@ -125,7 +131,7 @@ export const LandingPage: React.FC = () => {
         </div>
       </header>
 
-      <main className="max-w-[1280px] mx-auto px-6">
+      <main id="main-content" tabIndex={-1} className="max-w-[1280px] mx-auto px-6 focus:outline-none">
         {/* Hero Split */}
         <section className="py-14 lg:py-20 grid grid-cols-1 lg:grid-cols-12 gap-10 items-stretch">
           <div className="lg:col-span-6 flex flex-col justify-center space-y-6">
@@ -272,7 +278,7 @@ export const LandingPage: React.FC = () => {
                 Transparent evidence over vanity metrics
               </h2>
               <p className="text-sm text-slate-400 leading-relaxed max-w-2xl">
-                Readiness is computed directly from verified skill challenges (35%), evaluated Project Lab builds (35%), and target-role skill coverage (30%). AI-assessed skills are clearly separated from official third-party certifications, and opportunities are sourced via live Google Search grounding or your own job links.
+                Readiness is computed directly from Skill Assessments (20%), evaluated Lab Projects (20%), Role Skill Coverage (20%), Learning Progress (15%), Mock Interviews (10%), Resume Quality (8%), and Portfolio &amp; Credentials (7%). AI-assessed skills are clearly separated from official third-party certifications, and opportunities combine live feeds, curated hackathons &amp; scholarships, or your own job links.
               </p>
               <div className="pt-2 flex flex-wrap gap-x-6 gap-y-2 text-xs text-slate-300">
                 <span className="flex items-center gap-1.5">
@@ -303,7 +309,7 @@ export const LandingPage: React.FC = () => {
       </main>
 
       <footer className="border-t border-slate-800/80 py-8 mt-10">
-        <div className="max-w-[1280px] mx-auto px-6 flex flex-wrap items-center justify-between gap-4 text-xs text-slate-500">
+        <div className="max-w-[1280px] mx-auto px-6 flex flex-wrap items-center justify-between gap-4 text-xs text-slate-400">
           <span>Skillora · AI-Powered Career Development Ecosystem</span>
           <span>Powered by Gemini AI · Built for Students &amp; Early-Career Builders</span>
         </div>

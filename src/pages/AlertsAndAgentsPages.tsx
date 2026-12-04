@@ -167,7 +167,7 @@ export const AlertsPage: React.FC = () => {
 
           {filtered.length === 0 ? (
             <div className="p-10 rounded-xl bg-[#0E1525] border border-dashed border-slate-800 text-center space-y-2">
-              <Bell className="w-7 h-7 text-slate-500 mx-auto" />
+              <Bell className="w-7 h-7 text-slate-400 mx-auto" />
               <div className="text-sm font-semibold text-slate-200">No Active Alerts</div>
               <p className="text-xs text-slate-400">
                 Alerts update automatically when you discover roles, set application deadlines/interviews, or advance roadmaps and skills.
@@ -197,10 +197,10 @@ export const AlertsPage: React.FC = () => {
                       >
                         {alert.category}
                       </span>
-                      <span className="text-slate-500">· {alert.severity}</span>
+                      <span className="text-slate-400">· {alert.severity}</span>
                       {!alert.read && <span className="text-cyan-400 font-semibold">· Unread</span>}
                     </div>
-                    <span className="font-mono text-slate-500">
+                    <span className="font-mono text-slate-400">
                       {new Date(alert.createdAt).toLocaleDateString()}
                     </span>
                   </div>
@@ -355,7 +355,7 @@ export const AgentCentrePage: React.FC = () => {
                 >
                   {agent.status}
                 </div>
-                <div className="font-mono text-[11px] text-slate-500 tabular-nums">
+                <div className="font-mono text-[11px] text-slate-400 tabular-nums">
                   {agent.runCount} run(s)
                 </div>
               </div>

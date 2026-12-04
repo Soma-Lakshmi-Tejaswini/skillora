@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import {
+  Briefcase,
   Check,
+  CheckCircle2,
   Copy,
   Download,
   FileText,
@@ -17,6 +19,7 @@ import { useSkillora } from '../context/SkilloraContext';
 import type {
   CoverLetterRecord,
   GeneratedResumeDraft,
+  LinkedInEnhancement,
   ResumeJobMatchResult,
   ResumeProfile,
   StudentTwin,
@@ -66,9 +69,10 @@ function downloadTextFile(filename: string, content: string) {
 export const ResumeCoverLetterPage: React.FC = () => {
   const { twin, apiFetch, updateTwinState } = useSkillora();
 
-  const [tab, setTab] = useState<'resume' | 'cover-letter'>('resume');
+  const [tab, setTab] = useState<'resume' | 'cover-letter' | 'linkedin'>('resume');
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [linkedinLoading, setLinkedinLoading] = useState(false);
 
   // Resume Intelligence state
   const [fileName, setFileName] = useState(twin?.resumeProfile?.fileName || '');
@@ -324,6 +328,27 @@ export const ResumeCoverLetterPage: React.FC = () => {
     }
   };
 
+  const handleGenerateLinkedin = async () => {
+    setError(null);
+    setNotice(null);
+    try {
+      setLinkedinLoading(true);
+      const res = await apiFetch<{ twin: StudentTwin; linkedinProfile: LinkedInEnhancement }>(
+        '/api/agents/linkedin-enhance',
+        {
+          method: 'POST',
+          body: JSON.stringify({ targetRole: clRole || twin?.careerGoal }),
+        }
+      );
+      updateTwinState(res.twin);
+      setNotice('Generated LinkedIn profile optimization from your Digital Twin.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not generate LinkedIn enhancement.');
+    } finally {
+      setLinkedinLoading(false);
+    }
+  };
+
   const rp = twin.resumeProfile;
 
   return (
@@ -365,6 +390,18 @@ export const ResumeCoverLetterPage: React.FC = () => {
             <Mail className="w-3.5 h-3.5" />
             <span>Cover Letter Studio ({coverLetters.length})</span>
           </button>
+          <button
+            type="button"
+            onClick={() => setTab('linkedin')}
+            className={`px-3.5 py-2 rounded-md text-xs font-semibold transition-colors whitespace-nowrap flex items-center gap-1.5 ${
+              tab === 'linkedin'
+                ? 'bg-indigo-600 text-white'
+                : 'text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            <Briefcase className="w-3.5 h-3.5" />
+            <span>LinkedIn Enhancer</span>
+          </button>
         </div>
       </div>
 
@@ -396,6 +433,7 @@ export const ResumeCoverLetterPage: React.FC = () => {
                   <span>Upload .txt / .md / .pdf</span>
                   <input
                     type="file"
+                    aria-label="Upload resume file"
                     accept=".txt,.md,.pdf"
                     onChange={handleFileUpload}
                     className="sr-only"
@@ -409,6 +447,7 @@ export const ResumeCoverLetterPage: React.FC = () => {
 
               <textarea
                 rows={9}
+                aria-label="Resume text content"
                 value={resumeText}
                 onChange={(e) => setResumeText(e.target.value)}
                 placeholder="Paste your current resume text here (education, skills, projects, coursework, internships)..."
@@ -438,7 +477,7 @@ export const ResumeCoverLetterPage: React.FC = () => {
             <div className="lg:col-span-6 p-6 rounded-xl bg-[#0E1525] border border-slate-800/90 space-y-4">
               {!rp ? (
                 <div className="py-12 text-center space-y-2">
-                  <FileText className="w-8 h-8 text-slate-500 mx-auto" />
+                  <FileText className="w-8 h-8 text-slate-400 mx-auto" />
                   <h3 className="text-sm font-semibold text-slate-200">No Resume Analyzed Yet</h3>
                   <p className="text-xs text-slate-400 max-w-sm mx-auto">
                     Upload or paste your resume on the left to compute an ATS compatibility score, detect missing keywords, and sync skills to your Digital Twin.
@@ -639,6 +678,7 @@ export const ResumeCoverLetterPage: React.FC = () => {
               <div className="space-y-3">
                 <textarea
                   rows={14}
+                  aria-label="Generated resume draft markdown"
                   value={draftContent}
                   onChange={(e) => setDraftContent(e.target.value)}
                   className="w-full px-4 py-3 rounded-lg bg-[#070B14] border border-slate-800 font-mono text-xs text-slate-100 leading-relaxed focus:outline-none focus:border-indigo-500"
@@ -795,7 +835,7 @@ export const ResumeCoverLetterPage: React.FC = () => {
           <div className="lg:col-span-7 space-y-4">
             {coverLetters.length === 0 ? (
               <div className="p-10 rounded-xl bg-[#0E1525] border border-dashed border-slate-800 text-center space-y-2">
-                <Mail className="w-8 h-8 text-slate-500 mx-auto" />
+                <Mail className="w-8 h-8 text-slate-400 mx-auto" />
                 <h3 className="text-sm font-semibold text-slate-200">
                   No Cover Letters Generated Yet
                 </h3>
@@ -841,6 +881,7 @@ export const ResumeCoverLetterPage: React.FC = () => {
 
                     <textarea
                       rows={12}
+                      aria-label="Cover letter editor"
                       value={editingLetterContent}
                       onChange={(e) => setEditingLetterContent(e.target.value)}
                       className="w-full px-4 py-3 rounded-lg bg-[#070B14] border border-slate-800 text-xs text-slate-100 leading-relaxed focus:outline-none focus:border-indigo-500"
@@ -914,6 +955,150 @@ export const ResumeCoverLetterPage: React.FC = () => {
               </div>
             )}
           </div>
+        </div>
+      )}
+
+      {tab === 'linkedin' && (
+        <div className="space-y-6">
+          <div className="p-6 rounded-xl bg-[#0E1525] border border-slate-800/90 flex flex-wrap items-center justify-between gap-4">
+            <div className="space-y-1">
+              <div className="text-xs font-medium text-cyan-400">
+                LinkedIn Profile Enhancement Engine
+              </div>
+              <h3 className="text-base font-bold text-slate-100">
+                Headline, About Summary, Featured Skills &amp; Experience Optimizer
+              </h3>
+              <p className="text-xs text-slate-400 max-w-2xl">
+                Built exclusively from your verified Skillora Twin skills, project builds, and career target ({twin.careerGoal}).
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={linkedinLoading}
+              onClick={handleGenerateLinkedin}
+              className="px-4 py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-60 text-xs font-semibold text-white flex items-center gap-1.5 whitespace-nowrap"
+            >
+              {linkedinLoading ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+              ) : (
+                <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
+              )}
+              <span>
+                {twin.linkedinProfile ? 'Refresh LinkedIn Enhancement' : 'Generate LinkedIn Optimization'}
+              </span>
+            </button>
+          </div>
+
+          {twin.linkedinProfile ? (
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+              <div className="lg:col-span-7 space-y-5">
+                <div className="p-5 rounded-xl bg-[#0E1525] border border-slate-800/90 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-cyan-300">Recommended Headline</span>
+                    <button
+                      type="button"
+                      onClick={() => handleCopy(twin.linkedinProfile!.headline, 'li-headline')}
+                      className="px-2.5 py-1 rounded-md bg-slate-800 hover:bg-slate-700 text-xs text-slate-200 flex items-center gap-1"
+                    >
+                      {copiedKey === 'li-headline' ? (
+                        <Check className="w-3 h-3 text-emerald-400" aria-hidden="true" />
+                      ) : (
+                        <Copy className="w-3 h-3" aria-hidden="true" />
+                      )}
+                      <span>{copiedKey === 'li-headline' ? 'Copied' : 'Copy'}</span>
+                    </button>
+                  </div>
+                  <p className="text-sm font-semibold text-slate-100 leading-relaxed bg-[#070B14] border border-slate-800 rounded-lg p-3.5">
+                    {twin.linkedinProfile.headline}
+                  </p>
+                </div>
+
+                <div className="p-5 rounded-xl bg-[#0E1525] border border-slate-800/90 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-cyan-300">About Section Summary</span>
+                    <button
+                      type="button"
+                      onClick={() => handleCopy(twin.linkedinProfile!.aboutSummary, 'li-about')}
+                      className="px-2.5 py-1 rounded-md bg-slate-800 hover:bg-slate-700 text-xs text-slate-200 flex items-center gap-1"
+                    >
+                      {copiedKey === 'li-about' ? (
+                        <Check className="w-3 h-3 text-emerald-400" aria-hidden="true" />
+                      ) : (
+                        <Copy className="w-3 h-3" aria-hidden="true" />
+                      )}
+                      <span>{copiedKey === 'li-about' ? 'Copied' : 'Copy'}</span>
+                    </button>
+                  </div>
+                  <p className="text-xs text-slate-200 whitespace-pre-wrap leading-relaxed bg-[#070B14] border border-slate-800 rounded-lg p-3.5">
+                    {twin.linkedinProfile.aboutSummary}
+                  </p>
+                </div>
+
+                <div className="p-5 rounded-xl bg-[#0E1525] border border-slate-800/90 space-y-2.5">
+                  <div className="text-xs font-semibold text-cyan-300">
+                    Impact-Oriented Experience &amp; Project Bullets
+                  </div>
+                  <ul className="space-y-2">
+                    {twin.linkedinProfile.experienceBullets.map((b, idx) => (
+                      <li
+                        key={idx}
+                        className="text-xs text-slate-200 bg-[#070B14] border border-slate-800 rounded-lg p-3"
+                      >
+                        · {b}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+
+              <div className="lg:col-span-5 space-y-5">
+                <div className="p-5 rounded-xl bg-[#0E1525] border border-slate-800/90 space-y-3">
+                  <div className="text-xs font-semibold text-slate-100">Featured Skills to Pin</div>
+                  <div className="flex flex-wrap gap-2">
+                    {twin.linkedinProfile.featuredSkills.map((sk) => (
+                      <span
+                        key={sk}
+                        className="px-2.5 py-1 rounded-md bg-indigo-500/15 border border-indigo-500/30 text-xs font-medium text-indigo-200"
+                      >
+                        {sk}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="p-5 rounded-xl bg-[#0E1525] border border-slate-800/90 space-y-3">
+                  <div className="text-xs font-semibold text-slate-100">
+                    Profile Optimization Checklist
+                  </div>
+                  <ul className="space-y-2">
+                    {twin.linkedinProfile.profileChecklist.map((item) => (
+                      <li key={item} className="flex items-start gap-2 text-xs text-slate-300">
+                        <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" aria-hidden="true" />
+                        <span>{item}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                <div className="p-5 rounded-xl bg-indigo-950/30 border border-indigo-500/30 space-y-1.5">
+                  <div className="text-xs font-semibold text-indigo-300">Networking Strategy Tip</div>
+                  <p className="text-xs text-slate-200 leading-relaxed">
+                    {twin.linkedinProfile.networkingTip}
+                  </p>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="p-10 rounded-xl bg-[#0E1525] border border-dashed border-slate-800 text-center space-y-2">
+              <Briefcase className="w-8 h-8 text-slate-400 mx-auto" aria-hidden="true" />
+              <h4 className="text-sm font-semibold text-slate-200">
+                No LinkedIn Enhancement Generated Yet
+              </h4>
+              <p className="text-xs text-slate-400 max-w-md mx-auto">
+                Click "Generate LinkedIn Optimization" above to create an authentic headline, summary, and skills checklist aligned to your Digital Twin.
+              </p>
+            </div>
+          )}
         </div>
       )}
     </div>

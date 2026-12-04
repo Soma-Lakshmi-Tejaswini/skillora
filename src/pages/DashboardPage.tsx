@@ -5,11 +5,14 @@ import {
   Bell,
   Bot,
   Briefcase,
+  CheckCircle2,
+  Circle,
   Compass,
   Cpu,
   FileText,
   FlaskConical,
   History,
+  Loader2,
   Sparkles,
   Target,
 } from 'lucide-react';
@@ -19,10 +22,12 @@ import {
   WeeklyMonthlyProgressChart,
 } from '../components/Charts';
 import { useSkillora } from '../context/SkilloraContext';
+import type { StudentTwin } from '../types/skillora';
 
 export const DashboardPage: React.FC = () => {
-  const { twin, setActivePage } = useSkillora();
+  const { twin, setActivePage, apiFetch, updateTwinState, setError } = useSkillora();
   const [analyticsTimeframe, setAnalyticsTimeframe] = useState<'weekly' | 'monthly'>('weekly');
+  const [generatingWeekly, setGeneratingWeekly] = useState(false);
 
   if (!twin) return null;
 
@@ -52,6 +57,32 @@ export const DashboardPage: React.FC = () => {
     })
     .sort((a, b) => b.pct - a.pct)
     .slice(0, 3);
+
+  const handleGenerateWeeklyPlan = async () => {
+    try {
+      setGeneratingWeekly(true);
+      const res = await apiFetch<{ twin: StudentTwin }>('/api/agents/weekly-plan', {
+        method: 'POST',
+      });
+      updateTwinState(res.twin);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not refresh weekly career plan.');
+    } finally {
+      setGeneratingWeekly(false);
+    }
+  };
+
+  const handleToggleWeeklyItem = async (itemId: string) => {
+    try {
+      const res = await apiFetch<{ twin: StudentTwin }>('/api/weekly-plan/toggle-item', {
+        method: 'POST',
+        body: JSON.stringify({ itemId }),
+      });
+      updateTwinState(res.twin);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not update weekly action item.');
+    }
+  };
 
   return (
     <div className="space-y-6">
@@ -116,7 +147,7 @@ export const DashboardPage: React.FC = () => {
               <div className="font-mono text-xl font-bold text-slate-100 tabular-nums mt-0.5">
                 {twin.skills.length}
               </div>
-              <div className="text-[11px] text-slate-500">
+              <div className="text-[11px] text-slate-400">
                 {twin.skills.filter((s) => s.source !== 'Self-Reported').length} verified
               </div>
             </div>
@@ -125,7 +156,7 @@ export const DashboardPage: React.FC = () => {
               <div className="font-mono text-xl font-bold text-slate-100 tabular-nums mt-0.5">
                 {twin.challengeHistory.filter((c) => c.passed).length}
               </div>
-              <div className="text-[11px] text-slate-500">
+              <div className="text-[11px] text-slate-400">
                 {twin.challengeHistory.length} total attempts
               </div>
             </div>
@@ -134,7 +165,7 @@ export const DashboardPage: React.FC = () => {
               <div className="font-mono text-xl font-bold text-slate-100 tabular-nums mt-0.5">
                 {evaluatedProjects.length}
               </div>
-              <div className="text-[11px] text-slate-500">
+              <div className="text-[11px] text-slate-400">
                 {twin.projects.length} in Project Lab
               </div>
             </div>
@@ -143,7 +174,7 @@ export const DashboardPage: React.FC = () => {
               <div className="font-mono text-xl font-bold text-slate-100 tabular-nums mt-0.5">
                 {twin.applications.length}
               </div>
-              <div className="text-[11px] text-slate-500">
+              <div className="text-[11px] text-slate-400">
                 {twin.applications.filter((a) => a.status !== 'Saved').length} applied
               </div>
             </div>
@@ -191,7 +222,7 @@ export const DashboardPage: React.FC = () => {
         <div className="space-y-1.5">
           <div className="font-semibold text-cyan-300">Readiness Score Explanation</div>
           <p className="text-slate-300 leading-relaxed">{twin.readiness.changeReason}</p>
-          <p className="text-[11px] text-slate-500">{twin.readiness.disclaimer}</p>
+          <p className="text-[11px] text-slate-400">{twin.readiness.disclaimer}</p>
         </div>
         <div className="space-y-1.5">
           <div className="font-semibold text-emerald-400">Readiness Strengths</div>
@@ -231,6 +262,76 @@ export const DashboardPage: React.FC = () => {
           <span>{twin.nextBestAction.ctaLabel}</span>
           <ArrowRight className="w-4 h-4" />
         </button>
+      </div>
+
+      {/* Weekly Career Action Plan (Agent 10) */}
+      <div className="p-6 rounded-xl bg-[#0E1525] border border-slate-800/90 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div className="text-xs font-medium text-cyan-400">
+              {twin.weeklyActionPlan?.weekLabel || 'AI Career Agent · Weekly Action Plan'}
+            </div>
+            <h3 className="text-base font-semibold text-slate-100 mt-0.5">
+              Personalized Weekly Career Action Plan
+            </h3>
+            <p className="text-xs text-slate-400 mt-0.5">
+              {twin.weeklyActionPlan?.focusSummary ||
+                'Connects learning, Project Lab builds, hackathons, and interview prep for this week.'}
+            </p>
+          </div>
+          <button
+            type="button"
+            disabled={generatingWeekly}
+            onClick={handleGenerateWeeklyPlan}
+            className="px-3.5 py-2 rounded-lg border border-slate-700 hover:border-slate-500 text-xs font-semibold text-slate-200 flex items-center gap-1.5"
+          >
+            {generatingWeekly ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : null}
+            <span>{twin.weeklyActionPlan ? 'Refresh Weekly Plan' : 'Generate Weekly Plan'}</span>
+          </button>
+        </div>
+
+        {twin.weeklyActionPlan && (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {twin.weeklyActionPlan.items.map((item) => (
+              <div
+                key={item.id}
+                className="p-3.5 rounded-lg bg-[#070B14] border border-slate-800/90 flex items-start justify-between gap-3"
+              >
+                <button
+                  type="button"
+                  onClick={() => void handleToggleWeeklyItem(item.id)}
+                  aria-pressed={item.completed}
+                  className="flex items-start gap-2.5 text-left min-w-0"
+                >
+                  {item.completed ? (
+                    <CheckCircle2 className="w-4 h-4 text-emerald-400 mt-0.5 shrink-0" aria-hidden="true" />
+                  ) : (
+                    <Circle className="w-4 h-4 text-slate-400 mt-0.5 shrink-0" aria-hidden="true" />
+                  )}
+                  <div className="min-w-0">
+                    <div
+                      className={`text-xs font-medium ${
+                        item.completed ? 'line-through text-slate-400' : 'text-slate-100'
+                      }`}
+                    >
+                      {item.title}
+                    </div>
+                    <div className="text-[11px] text-slate-400 mt-0.5">
+                      {item.category} · {item.durationLabel}
+                    </div>
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActivePage(item.targetPage)}
+                  className="text-[11px] font-semibold text-cyan-400 hover:text-cyan-300 shrink-0"
+                >
+                  Open →
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Middle Analytical Row */}

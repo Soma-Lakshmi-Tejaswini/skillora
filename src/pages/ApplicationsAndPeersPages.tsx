@@ -15,6 +15,7 @@ import {
   Users,
 } from 'lucide-react';
 import { useSkillora } from '../context/SkilloraContext';
+import { sanitizeExternalUrl } from '../utils/url';
 import type {
   ApplicationRecord,
   ApplicationStatus,
@@ -270,6 +271,10 @@ export const ApplicationTrackerPage: React.FC = () => {
               <option value="Internship">Internship</option>
               <option value="Fresher Job">Fresher Job</option>
               <option value="Entry-Level Job">Entry-Level Job</option>
+              <option value="Hackathon">Hackathon</option>
+              <option value="Competition">Competition</option>
+              <option value="Scholarship">Scholarship</option>
+              <option value="Workshop">Workshop</option>
             </select>
           </div>
           <div className="sm:col-span-3 space-y-1">
@@ -375,7 +380,7 @@ export const ApplicationTrackerPage: React.FC = () => {
 
       {filtered.length === 0 ? (
         <div className="p-10 rounded-xl bg-[#0E1525] border border-dashed border-slate-800 text-center space-y-3">
-          <CheckSquare className="w-8 h-8 text-slate-500 mx-auto" />
+          <CheckSquare className="w-8 h-8 text-slate-400 mx-auto" />
           <h3 className="text-sm font-semibold text-slate-200">No Tracked Applications</h3>
           <p className="text-xs text-slate-400 max-w-md mx-auto">
             Save or apply to roles in the Job &amp; Internship Hub, or click &ldquo;Add Application Manually&rdquo; above.
@@ -394,15 +399,15 @@ export const ApplicationTrackerPage: React.FC = () => {
                   <div className="space-y-0.5">
                     <div className="flex items-center gap-2">
                       <span className="text-sm font-semibold text-slate-100">{app.title}</span>
-                      {app.sourceUrl && (
+                      {sanitizeExternalUrl(app.sourceUrl) && (
                         <a
-                          href={app.sourceUrl}
+                          href={sanitizeExternalUrl(app.sourceUrl)}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="text-cyan-400 hover:text-cyan-300"
                           aria-label={`Open posting for ${app.title}`}
                         >
-                          <ExternalLink className="w-3.5 h-3.5" />
+                          <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
                         </a>
                       )}
                     </div>
@@ -463,27 +468,39 @@ export const ApplicationTrackerPage: React.FC = () => {
                 {isEditing && (
                   <div className="p-3.5 rounded-lg bg-[#070B14] border border-slate-800 grid grid-cols-1 sm:grid-cols-12 gap-3 text-xs">
                     <div className="sm:col-span-3 space-y-1">
-                      <label className="text-slate-400 block">Deadline Date</label>
+                      <label htmlFor={`app-deadline-${app.id}`} className="text-slate-400 block">
+                        Deadline Date
+                      </label>
                       <input
+                        id={`app-deadline-${app.id}`}
                         type="date"
+                        aria-label="Application deadline date"
                         value={editDeadline}
                         onChange={(e) => setEditDeadline(e.target.value)}
                         className="w-full px-2.5 py-1.5 rounded bg-[#0E1525] border border-slate-800 text-slate-100"
                       />
                     </div>
                     <div className="sm:col-span-3 space-y-1">
-                      <label className="text-slate-400 block">Interview Date</label>
+                      <label htmlFor={`app-interview-${app.id}`} className="text-slate-400 block">
+                        Interview Date
+                      </label>
                       <input
+                        id={`app-interview-${app.id}`}
                         type="date"
+                        aria-label="Scheduled interview date"
                         value={editInterview}
                         onChange={(e) => setEditInterview(e.target.value)}
                         className="w-full px-2.5 py-1.5 rounded bg-[#0E1525] border border-slate-800 text-slate-100"
                       />
                     </div>
                     <div className="sm:col-span-4 space-y-1">
-                      <label className="text-slate-400 block">Notes</label>
+                      <label htmlFor={`app-notes-${app.id}`} className="text-slate-400 block">
+                        Notes
+                      </label>
                       <input
+                        id={`app-notes-${app.id}`}
                         type="text"
+                        aria-label="Application notes"
                         value={editNotes}
                         onChange={(e) => setEditNotes(e.target.value)}
                         className="w-full px-2.5 py-1.5 rounded bg-[#0E1525] border border-slate-800 text-slate-100"
@@ -822,6 +839,7 @@ export const MockInterviewPage: React.FC = () => {
           <textarea
             rows={5}
             required
+            aria-label="Mock interview response"
             value={userAnswer}
             onChange={(e) => setUserAnswer(e.target.value)}
             placeholder="Type or dictate your structured answer with real project/coursework details..."
@@ -829,7 +847,7 @@ export const MockInterviewPage: React.FC = () => {
           />
 
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <span className="text-[11px] text-slate-500">
+            <span className="text-[11px] text-slate-400">
               AI evaluates the written/transcribed response only (no vocal tone or body language claims).
             </span>
             <button
@@ -1296,6 +1314,7 @@ export const PeersPage: React.FC = () => {
                       <div className="space-y-2.5 text-xs">
                         <input
                           type="text"
+                          aria-label="Proposed collaborator role"
                           value={inviteRole}
                           onChange={(e) => setInviteRole(e.target.value)}
                           placeholder="Proposed Role"
@@ -1303,6 +1322,7 @@ export const PeersPage: React.FC = () => {
                         />
                         <input
                           type="text"
+                          aria-label="Team invitation message"
                           value={inviteMessage}
                           onChange={(e) => setInviteMessage(e.target.value)}
                           placeholder="Invitation message"

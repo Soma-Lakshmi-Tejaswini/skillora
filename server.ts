@@ -3,16 +3,19 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import express, { type NextFunction, type Request, type Response } from 'express';
+import rateLimit from 'express-rate-limit';
 import { createServer as createViteServer } from 'vite';
+import { z } from 'zod';
 import type {
-  AlertPreferences,
   ApplicationStatus,
   ChallengeItem,
   CoverLetterRecord,
   DiscoveryQaTurn,
+  EducationStage,
   ExperienceLevel,
   InterviewRoundType,
   LabProject,
+  OpportunityKind,
   SkillRecord,
   StudentTwin,
   WorkMode,
@@ -48,7 +51,34 @@ import {
   runSkillGapAgent,
   runTeamFormationAgent,
 } from './server/agents.ts';
+import {
+  AlertPreferencesBodySchema,
+  apiErrorHandler,
+  CustomOpportunityBodySchema,
+  DecisionSupportBodySchema,
+  extractSessionToken,
+  helmetSecurityMiddleware,
+  isCookieMutationOriginValid,
+  isValidShareSlug,
+  ManualApplicationBodySchema,
+  MentorMessageBodySchema,
+  permissionsPolicyMiddleware,
+  sanitizeHttpUrl,
+  setSessionCookie,
+} from './server/security.ts';
+import { createCareerOsRouter } from './server/routes/careerOsRoutes.ts';
 import { store } from './server/store.ts';
+
+const SignupSchema = z.object({
+  name: z.string().trim().min(1, 'Provide your full name.').max(120),
+  email: z.string().trim().email('Provide a valid email address.').max(160),
+  password: z.string().min(6, 'Password must be at least 6 characters.').max(128),
+});
+
+const LoginSchema = z.object({
+  email: z.string().trim().email('Provide a valid email address.').max(160),
+  password: z.string().min(1, 'Password is required.').max(128),
+});
 
 interface AuthedRequest extends Request {
   student?: StudentTwin;
@@ -60,34 +90,6 @@ function getProficiencyLabel(level: number): SkillRecord['proficiencyLabel'] {
   if (level >= 65) return 'Proficient';
   if (level >= 45) return 'Intermediate';
   return 'Foundational';
-}
-
-const SESSION_COOKIE_NAME = 'skillora_sid';
-
-function extractSessionToken(req: Request): string | undefined {
-  const header = req.headers.authorization;
-  if (header?.startsWith('Bearer ')) {
-    const bearer = header.slice(7).trim();
-    if (bearer) return bearer;
-  }
-  const cookieHeader = req.headers.cookie;
-  if (!cookieHeader) return undefined;
-  for (const part of cookieHeader.split(';')) {
-    const eqIdx = part.indexOf('=');
-    if (eqIdx === -1) continue;
-    const key = part.slice(0, eqIdx).trim();
-    if (key === SESSION_COOKIE_NAME) {
-      return decodeURIComponent(part.slice(eqIdx + 1).trim());
-    }
-  }
-  return undefined;
-}
-
-function isHttpsRequest(req: Request): boolean {
-  if (req.secure) return true;
-  const proto = req.headers['x-forwarded-proto'];
-  if (typeof proto === 'string') return proto.split(',')[0].trim() === 'https';
-  return false;
 }
 
 function markAgentRun(
@@ -103,45 +105,6 @@ function markAgentRun(
     target.lastTask = lastTask;
     target.lastResultSummary = lastResultSummary;
     target.lastRunAt = new Date().toISOString();
-  }
-}
-
-function setSessionCookie(req: Request, res: Response, token: string): void {
-  const https = isHttpsRequest(req);
-  const attrs = [
-    `${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}`,
-    'Path=/',
-    'HttpOnly',
-    'Max-Age=604800',
-    https ? 'SameSite=None' : 'SameSite=Lax',
-    ...(https ? ['Secure', 'Partitioned'] : []),
-  ];
-  res.setHeader('Set-Cookie', attrs.join('; '));
-}
-
-function clearSessionCookie(req: Request, res: Response): void {
-  const https = isHttpsRequest(req);
-  const attrs = [
-    `${SESSION_COOKIE_NAME}=`,
-    'Path=/',
-    'HttpOnly',
-    'Max-Age=0',
-    https ? 'SameSite=None' : 'SameSite=Lax',
-    ...(https ? ['Secure', 'Partitioned'] : []),
-  ];
-  res.setHeader('Set-Cookie', attrs.join('; '));
-}
-
-function isCookieMutationOriginValid(req: Request): boolean {
-  if (req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS') return true;
-  if (req.headers.authorization?.startsWith('Bearer ')) return true;
-  const origin = req.headers.origin;
-  const host = (req.headers['x-forwarded-host'] as string | undefined)?.split(',')[0].trim() || req.headers.host;
-  if (!origin || !host) return true;
-  try {
-    return new URL(origin).host === host;
-  } catch {
-    return false;
   }
 }
 
@@ -169,10 +132,31 @@ function extractErrorMessage(err: unknown): string {
   return 'An unexpected server error occurred.';
 }
 
-async function startServer() {
+export function createApp() {
   const app = express();
   app.set('trust proxy', 1);
+  app.disable('x-powered-by');
+  app.use(helmetSecurityMiddleware);
+  app.use(permissionsPolicyMiddleware);
   app.use(express.json({ limit: '2mb' }));
+
+  const globalApiLimiter = rateLimit({
+    windowMs: 60 * 1000,
+    max: 300,
+    standardHeaders: true,
+    legacyHeaders: false,
+    skip: () => process.env.NODE_ENV === 'test',
+  });
+  const strictApiLimiter = rateLimit({
+    windowMs: 60 * 1000,
+    max: 120,
+    standardHeaders: true,
+    legacyHeaders: false,
+    skip: () => process.env.NODE_ENV === 'test',
+  });
+  app.use('/api', globalApiLimiter);
+  app.use('/api/auth', strictApiLimiter);
+  app.use('/api/agents', strictApiLimiter);
 
   app.get('/api/system/status', (_req, res) => {
     const supabaseConfigured = Boolean(
@@ -198,6 +182,10 @@ async function startServer() {
   app.get('/api/public/profile/:slug', (req, res) => {
     res.setHeader('Access-Control-Allow-Origin', '*');
     res.setHeader('Cache-Control', 'no-store');
+    if (!isValidShareSlug(req.params.slug)) {
+      res.status(400).json({ error: 'Invalid public portfolio link format.' });
+      return;
+    }
     const profile = store.getPublicProfileBySlug(req.params.slug);
     if (!profile) {
       res.status(404).json({ error: 'Shared portfolio not found or public sharing is disabled.' });
@@ -229,18 +217,16 @@ async function startServer() {
   // Real Student Authentication Routes
   app.post('/api/auth/signup', (req, res) => {
     try {
-      const { name, email, password } = req.body as {
-        name?: string;
-        email?: string;
-        password?: string;
-      };
-      if (!name?.trim() || !email?.trim() || !password || password.length < 6) {
+      const parsed = SignupSchema.safeParse(req.body);
+      if (!parsed.success) {
         res.status(400).json({
-          error: 'Provide your name, a valid email address, and a password of at least 6 characters.',
+          error:
+            parsed.error.issues[0]?.message ||
+            'Provide your name, a valid email address, and a password of at least 6 characters.',
         });
         return;
       }
-      const result = store.signup(name, email, password);
+      const result = store.signup(parsed.data.name, parsed.data.email, parsed.data.password);
       setSessionCookie(req, res, result.token);
       res.json(result);
     } catch (err) {
@@ -250,12 +236,12 @@ async function startServer() {
 
   app.post('/api/auth/login', (req, res) => {
     try {
-      const { email, password } = req.body as { email?: string; password?: string };
-      if (!email?.trim() || !password) {
-        res.status(400).json({ error: 'Email and password are required.' });
+      const parsed = LoginSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({ error: parsed.error.issues[0]?.message || 'Email and password are required.' });
         return;
       }
-      const result = store.login(email, password);
+      const result = store.login(parsed.data.email, parsed.data.password);
       setSessionCookie(req, res, result.token);
       res.json(result);
     } catch (err) {
@@ -281,6 +267,7 @@ async function startServer() {
       const body = req.body as {
         name?: string;
         education?: string;
+        educationStage?: EducationStage;
         degree?: string;
         year?: string;
         experienceLevel?: ExperienceLevel;
@@ -300,6 +287,7 @@ async function startServer() {
         const next = { ...twin };
         if (body.name?.trim()) next.name = body.name.trim();
         if (body.education !== undefined) next.education = body.education.trim();
+        if (body.educationStage) next.educationStage = body.educationStage;
         if (body.degree !== undefined) next.degree = body.degree.trim();
         if (body.year !== undefined) next.year = body.year.trim();
         if (body.experienceLevel) next.experienceLevel = body.experienceLevel;
@@ -1511,7 +1499,7 @@ async function startServer() {
     try {
       const { role, opportunityType, location, workMode } = req.body as {
         role?: string;
-        opportunityType?: 'Internship' | 'Fresher Job' | 'Entry-Level Job' | 'All';
+        opportunityType?: OpportunityKind | 'All';
         location?: string;
         workMode?: string;
       };
@@ -1606,18 +1594,25 @@ async function startServer() {
   // AGENT 8B: Parse Student-Provided Job Description
   app.post('/api/agents/opportunities/parse', requireAuth, async (req: AuthedRequest, res) => {
     try {
-      const { rawDescription, sourceUrl } = req.body as {
-        rawDescription?: string;
-        sourceUrl?: string;
-      };
-      if (!rawDescription?.trim() || rawDescription.trim().length < 20) {
+      const parsedBody = CustomOpportunityBodySchema.safeParse(req.body);
+      if (!parsedBody.success) {
+        res.status(400).json({ error: parsedBody.error.issues[0]?.message || 'Paste a valid opportunity description.' });
+        return;
+      }
+      const { rawDescription, sourceUrl } = parsedBody.data;
+      if (rawDescription.length < 20) {
         res.status(400).json({ error: 'Paste a job description (at least 20 characters) to analyze.' });
+        return;
+      }
+      const safeUrl = sourceUrl ? sanitizeHttpUrl(sourceUrl) : undefined;
+      if (sourceUrl && !safeUrl) {
+        res.status(400).json({ error: 'Source URL must begin with http:// or https://.' });
         return;
       }
 
       const parsedOpp = await runParseCustomOpportunityAgent({
-        rawDescription: rawDescription.trim(),
-        sourceUrl,
+        rawDescription,
+        sourceUrl: safeUrl,
       });
 
       const updated = store.updateTwin(req.student!.id, (twin) => {
@@ -1730,19 +1725,20 @@ async function startServer() {
 
   app.post('/api/applications/manual', requireAuth, (req: AuthedRequest, res) => {
     try {
+      const parsedBody = ManualApplicationBodySchema.safeParse(req.body);
+      if (!parsedBody.success) {
+        res.status(400).json({ error: parsedBody.error.issues[0]?.message || 'Role title and company/organization name are required.' });
+        return;
+      }
       const { title, organization, opportunityType, status, sourceUrl, deadlineDate, interviewDate, notes } =
-        req.body as {
-          title?: string;
-          organization?: string;
-          opportunityType?: 'Internship' | 'Fresher Job' | 'Entry-Level Job';
-          status?: ApplicationStatus;
-          sourceUrl?: string;
-          deadlineDate?: string;
-          interviewDate?: string;
-          notes?: string;
-        };
-      if (!title?.trim() || !organization?.trim()) {
+        parsedBody.data;
+      if (!organization?.trim()) {
         res.status(400).json({ error: 'Role title and company/organization name are required.' });
+        return;
+      }
+      const safeUrl = sourceUrl ? sanitizeHttpUrl(sourceUrl) : undefined;
+      if (sourceUrl && !safeUrl) {
+        res.status(400).json({ error: 'Source URL must begin with http:// or https://.' });
         return;
       }
       const now = new Date().toISOString();
@@ -1752,21 +1748,21 @@ async function startServer() {
         twin.applications.unshift({
           id: `app-${crypto.randomUUID()}`,
           opportunityId: `manual-${Date.now()}`,
-          title: title.trim(),
+          title,
           organization: organization.trim(),
           opportunityType: opportunityType || 'Internship',
           status: targetStatus,
           matchScore: 70,
-          sourceUrl: sourceUrl?.trim() || undefined,
+          sourceUrl: safeUrl,
           updatedAt: now,
           appliedAt: targetStatus !== 'Saved' ? now : undefined,
-          deadlineDate: deadlineDate?.trim() || undefined,
-          interviewDate: interviewDate?.trim() || undefined,
-          notes: notes?.trim() || '',
+          deadlineDate: deadlineDate || undefined,
+          interviewDate: interviewDate || undefined,
+          notes: notes || '',
         });
         store.appendJourneyEvent(twin, {
           pillar: 'Opportunities',
-          title: `Tracked Application: ${title.trim()}`,
+          title: `Tracked Application: ${title}`,
           description: `${organization.trim()} added to Application Tracker (${targetStatus}).`,
         });
         return twin;
@@ -2029,7 +2025,12 @@ async function startServer() {
 
   app.put('/api/alerts/preferences', requireAuth, (req: AuthedRequest, res) => {
     try {
-      const prefs = req.body as Partial<AlertPreferences>;
+      const parsedPrefs = AlertPreferencesBodySchema.safeParse(req.body);
+      if (!parsedPrefs.success) {
+        res.status(400).json({ error: 'Invalid alert preferences payload.' });
+        return;
+      }
+      const prefs = parsedPrefs.data;
       const updated = store.updateTwin(req.student!.id, (twin) => {
         twin.alertPreferences = {
           opportunityMatches: prefs.opportunityMatches ?? twin.alertPreferences?.opportunityMatches ?? true,
@@ -2048,20 +2049,21 @@ async function startServer() {
   // AGENT 10: Central Career Intelligence Mentor Chat + Decision Support
   app.post('/api/agents/mentor', requireAuth, async (req: AuthedRequest, res) => {
     try {
-      const { message } = req.body as { message?: string };
-      if (!message?.trim()) {
-        res.status(400).json({ error: 'Please enter a message for your Career Mentor.' });
+      const parsedMsg = MentorMessageBodySchema.safeParse(req.body);
+      if (!parsedMsg.success) {
+        res.status(400).json({ error: parsedMsg.error.issues[0]?.message || 'Please enter a message for your Career Mentor.' });
         return;
       }
+      const { message } = parsedMsg.data;
 
-      const result = await runCentralMentorAgent(req.student!, message.trim());
+      const result = await runCentralMentorAgent(req.student!, message);
       const now = new Date().toISOString();
 
       const updated = store.updateTwin(req.student!.id, (twin) => {
         twin.mentorHistory.push({
           id: `m-${crypto.randomUUID()}`,
           role: 'user',
-          content: message.trim(),
+          content: message,
           timestamp: now,
         });
         twin.mentorHistory.push({
@@ -2077,7 +2079,7 @@ async function startServer() {
         markAgentRun(
           twin,
           'central-career-intelligence',
-          `Mentor Guidance: "${message.trim().slice(0, 40)}"`,
+          `Mentor Guidance: "${message.slice(0, 40)}"`,
           result.recommendedActions[0] || 'Synthesized Digital Twin career advice.'
         );
         return twin;
@@ -2091,26 +2093,23 @@ async function startServer() {
 
   app.post('/api/agents/decision-support', requireAuth, async (req: AuthedRequest, res) => {
     try {
-      const { optionA, optionB, decisionContext } = req.body as {
-        optionA?: string;
-        optionB?: string;
-        decisionContext?: string;
-      };
-      if (!optionA?.trim() || !optionB?.trim()) {
-        res.status(400).json({ error: 'Provide both Option A and Option B to compare.' });
+      const parsedDecision = DecisionSupportBodySchema.safeParse(req.body);
+      if (!parsedDecision.success) {
+        res.status(400).json({ error: parsedDecision.error.issues[0]?.message || 'Provide both Option A and Option B to compare.' });
         return;
       }
+      const { optionA, optionB, decisionContext } = parsedDecision.data;
       const analysis = await runDecisionSupportAgent(
         req.student!,
-        optionA.trim(),
-        optionB.trim(),
-        decisionContext?.trim() || ''
+        optionA,
+        optionB,
+        decisionContext || ''
       );
       const updated = store.updateTwin(req.student!.id, (twin) => {
         markAgentRun(
           twin,
           'central-career-intelligence',
-          `Decision Support: ${optionA.trim()} vs ${optionB.trim()}`,
+          `Decision Support: ${optionA} vs ${optionB}`,
           analysis.recommendation.slice(0, 120)
         );
         return twin;
@@ -2121,6 +2120,13 @@ async function startServer() {
     }
   });
 
+  app.use(createCareerOsRouter(requireAuth));
+  app.use(apiErrorHandler);
+  return app;
+}
+
+async function startServer() {
+  const app = createApp();
   const isProd = process.env.NODE_ENV === 'production';
   if (!isProd) {
     const vite = await createViteServer({
@@ -2131,8 +2137,24 @@ async function startServer() {
   } else {
     const distDir = path.resolve(process.cwd(), 'dist');
     if (fs.existsSync(distDir)) {
-      app.use(express.static(distDir));
+      app.use(
+        '/assets',
+        express.static(path.join(distDir, 'assets'), {
+          maxAge: '7d',
+          immutable: true,
+        })
+      );
+      app.use(
+        express.static(distDir, {
+          setHeaders: (res, filePath) => {
+            if (filePath.endsWith('index.html')) {
+              res.setHeader('Cache-Control', 'no-cache');
+            }
+          },
+        })
+      );
       app.get('*', (_req, res) => {
+        res.setHeader('Cache-Control', 'no-cache');
         res.sendFile(path.join(distDir, 'index.html'));
       });
     }
@@ -2144,7 +2166,9 @@ async function startServer() {
   });
 }
 
-startServer().catch((err) => {
-  console.error('Failed to start Skillora server:', err);
-  process.exit(1);
-});
+if (process.env.NODE_ENV !== 'test' && !process.env.VITEST) {
+  startServer().catch((err) => {
+    console.error('Failed to start Skillora server:', err);
+    process.exit(1);
+  });
+}

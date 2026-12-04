@@ -24,7 +24,7 @@ export const LearningLabSwitcher: React.FC<LearningLabSwitcherProps> = ({ active
         <span>Learning</span>
         <span
           className={`text-xs font-normal hidden md:inline ${
-            active === 'learning' ? 'text-indigo-100' : 'text-slate-500'
+            active === 'learning' ? 'text-indigo-100' : 'text-slate-400'
           }`}
         >
           · Path, Videos &amp; Practice
@@ -44,7 +44,7 @@ export const LearningLabSwitcher: React.FC<LearningLabSwitcherProps> = ({ active
         <span>Project Lab</span>
         <span
           className={`text-xs font-normal hidden md:inline ${
-            active === 'project-lab' ? 'text-cyan-50' : 'text-slate-500'
+            active === 'project-lab' ? 'text-cyan-50' : 'text-slate-400'
           }`}
         >
           · Interest Projects &amp; AI Guide

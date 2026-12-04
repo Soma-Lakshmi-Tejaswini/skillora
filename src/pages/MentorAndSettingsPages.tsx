@@ -35,7 +35,37 @@ export const MentorPage: React.FC = () => {
     recommendation: string;
     comparison: Array<{ criterion: string; optionANote: string; optionBNote: string }>;
     tradeoffs: string[];
-  } | null>(null);
+  } | null>({
+    recommendation:
+      'Option A (AI Engineer track) delivers faster internship readiness given your verified Python (82%), LLM Prompting (78%), and RAG Study Assistant project (86/100). Complete Docker containerization and vector retrieval in Project Lab while keeping SQL & REST API skills sharp as backend overlap.',
+    comparison: [
+      {
+        criterion: 'Alignment with Current Digital Twin Skills',
+        optionANote:
+          'Leverages Python, Machine Learning, LLM Prompting, REST APIs, and your evaluated RAG project immediately.',
+        optionBNote:
+          'Transfers SQL and REST API logic, but requires learning Java & Spring Boot syntax from scratch.',
+      },
+      {
+        criterion: 'Time to Internship Eligibility',
+        optionANote:
+          '~6–8 weeks at 14 hrs/week once Docker & Vector Databases milestones are completed.',
+        optionBNote:
+          '~10–14 weeks to build comparable Java/Spring capstone proof and pass backend coding rounds.',
+      },
+      {
+        criterion: 'Portfolio & Interview Narrative',
+        optionANote:
+          'Tight, specialized story backed by NovaMind AI & StrataFlow interview readiness.',
+        optionBNote:
+          'Broader generalist pool, though splits focus away from your flagship AI projects.',
+      },
+    ],
+    tradeoffs: [
+      'Option A maximizes near-term interview conversion by compounding existing AI project evidence.',
+      'Keep weekly SQL and clean API testing drills in your schedule so generalist backend internships remain accessible too.',
+    ],
+  });
   const [error, setError] = useState<string | null>(null);
 
   if (!twin) return null;
@@ -188,6 +218,7 @@ export const MentorPage: React.FC = () => {
             >
               <input
                 type="text"
+                aria-label="Ask AI Career Mentor a question"
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 placeholder="Ask about your readiness, next skill, portfolio, or internship eligibility..."

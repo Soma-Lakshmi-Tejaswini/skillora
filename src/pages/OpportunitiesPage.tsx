@@ -3,6 +3,7 @@ import {
   Bell,
   Bookmark,
   Briefcase,
+  Building2,
   CheckCircle2,
   ExternalLink,
   FileText,
@@ -15,7 +16,9 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { useSkillora } from '../context/SkilloraContext';
+import { sanitizeExternalUrl } from '../utils/url';
 import type {
+  CompanyInsightReport,
   ExperienceLevel,
   OpportunityItem,
   OpportunityMatchAnalysis,
@@ -53,6 +56,7 @@ export const OpportunitiesPage: React.FC = () => {
   );
   const [resumeSnippet, setResumeSnippet] = useState('');
   const [matchLoading, setMatchLoading] = useState(false);
+  const [insightLoading, setInsightLoading] = useState(false);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -266,6 +270,31 @@ export const OpportunitiesPage: React.FC = () => {
     }
   };
 
+  const handleGenerateCompanyInsights = async () => {
+    if (!activeOpp) return;
+    setError(null);
+    try {
+      setInsightLoading(true);
+      const res = await apiFetch<{
+        twin: StudentTwin;
+        insights: CompanyInsightReport;
+        insightKey: string;
+      }>('/api/agents/company-insights', {
+        method: 'POST',
+        body: JSON.stringify({
+          opportunityId: activeOpp.id,
+          companyOrSector: activeOpp.organization,
+          roleTitle: activeOpp.title,
+        }),
+      });
+      updateTwinState(res.twin);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not fetch company & industry insights.');
+    } finally {
+      setInsightLoading(false);
+    }
+  };
+
   const handleLoadSampleMode = async () => {
     setError(null);
     try {
@@ -419,10 +448,14 @@ export const OpportunitiesPage: React.FC = () => {
             onChange={(e) => setSearchType(e.target.value as typeof searchType)}
             className="w-full px-3 py-2 rounded-lg bg-[#070B14] border border-slate-800 text-xs text-slate-100"
           >
-            <option value="All">Internships &amp; Entry-Level</option>
+            <option value="All">All Opportunity Types</option>
             <option value="Internship">Internship</option>
             <option value="Fresher Job">Fresher Job</option>
             <option value="Entry-Level Job">Entry-Level Job</option>
+            <option value="Hackathon">Hackathon</option>
+            <option value="Competition">Competition</option>
+            <option value="Scholarship">Scholarship</option>
+            <option value="Workshop">Workshop</option>
           </select>
         </div>
 
@@ -496,6 +529,7 @@ export const OpportunitiesPage: React.FC = () => {
           </div>
           <input
             type="url"
+            aria-label="Custom job posting URL"
             value={customUrl}
             onChange={(e) => setCustomUrl(e.target.value)}
             placeholder="Posting URL (optional, e.g., https://careers.company.com/...)"
@@ -504,6 +538,7 @@ export const OpportunitiesPage: React.FC = () => {
           <textarea
             rows={4}
             required
+            aria-label="Custom job posting description"
             value={customText}
             onChange={(e) => setCustomText(e.target.value)}
             placeholder="Paste the job description, required skills, and eligibility criteria here..."
@@ -555,13 +590,61 @@ export const OpportunitiesPage: React.FC = () => {
         </div>
       )}
 
+      {/* Quick Category Tabs (Internships, Jobs, Hackathons, Competitions, Scholarships, Workshops) */}
+      {twin.opportunities.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filter opportunities by category">
+          {(
+            [
+              { value: 'All', label: 'All Opportunities' },
+              { value: 'Internship', label: 'Internships' },
+              { value: 'Fresher Job', label: 'Fresher Jobs' },
+              { value: 'Entry-Level Job', label: 'Entry-Level Jobs' },
+              { value: 'Hackathon', label: 'Hackathons' },
+              { value: 'Competition', label: 'Competitions' },
+              { value: 'Scholarship', label: 'Scholarships' },
+              { value: 'Workshop', label: 'Workshops' },
+            ] as const
+          ).map((cat) => {
+            const count =
+              cat.value === 'All'
+                ? twin.opportunities.length
+                : twin.opportunities.filter((o) => o.opportunityType === cat.value).length;
+            const active = typeFilter === cat.value;
+            return (
+              <button
+                key={cat.value}
+                type="button"
+                aria-pressed={active}
+                onClick={() => {
+                  setTypeFilter(cat.value);
+                  const firstMatch =
+                    cat.value === 'All'
+                      ? twin.opportunities[0]
+                      : twin.opportunities.find((o) => o.opportunityType === cat.value);
+                  if (firstMatch) setSelectedOppId(firstMatch.id);
+                }}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors flex items-center gap-1.5 ${
+                  active
+                    ? 'bg-indigo-600 border-indigo-500 text-white'
+                    : 'bg-[#0E1525] border-slate-800 text-slate-300 hover:border-slate-600 hover:text-white'
+                }`}
+              >
+                <span>{cat.label}</span>
+                <span className="font-mono text-[11px] opacity-80 tabular-nums">({count})</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
       {/* Local Filter Controls when opportunities exist */}
       {twin.opportunities.length > 0 && (
         <div className="p-4 rounded-xl bg-[#0E1525] border border-slate-800/90 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
           <div className="relative">
-            <Search className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
             <input
               type="text"
+              aria-label="Filter opportunities by role or keyword"
               value={filterQuery}
               onChange={(e) => setFilterQuery(e.target.value)}
               placeholder="Role or keyword..."
@@ -594,6 +677,10 @@ export const OpportunitiesPage: React.FC = () => {
             <option value="Internship">Internships</option>
             <option value="Fresher Job">Fresher Jobs</option>
             <option value="Entry-Level Job">Entry-Level Jobs</option>
+            <option value="Hackathon">Hackathons</option>
+            <option value="Competition">Competitions</option>
+            <option value="Scholarship">Scholarships</option>
+            <option value="Workshop">Workshops</option>
           </select>
           <select
             aria-label="Filter by mode"
@@ -633,7 +720,7 @@ export const OpportunitiesPage: React.FC = () => {
         </div>
       ) : enrichedOpportunities.length === 0 ? (
         <div className="p-10 rounded-xl bg-[#0E1525] border border-dashed border-slate-800 text-center space-y-2">
-          <Briefcase className="w-8 h-8 text-slate-500 mx-auto" />
+          <Briefcase className="w-8 h-8 text-slate-400 mx-auto" />
           <h3 className="text-sm font-semibold text-slate-200">
             {twin.opportunities.length === 0
               ? 'No Opportunities Loaded Yet'
@@ -683,7 +770,7 @@ export const OpportunitiesPage: React.FC = () => {
                     {opp.organization} · {opp.location}
                   </div>
                   <div className="flex items-center justify-between text-[11px] pt-1">
-                    <span className="text-slate-500">
+                    <span className="text-slate-400">
                       {missing.length > 0
                         ? `Gap: ${missing.slice(0, 2).join(', ')}`
                         : 'Skills matched'}
@@ -700,18 +787,21 @@ export const OpportunitiesPage: React.FC = () => {
               <div className="p-4 rounded-xl bg-[#0E1525] border border-slate-800/90 space-y-2 text-xs">
                 <div className="font-semibold text-slate-200">Verified Live Posting Links</div>
                 <div className="space-y-1.5">
-                  {twin.opportunitySearchSources.map((src) => (
-                    <a
-                      key={src.uri}
-                      href={src.uri}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex items-center justify-between gap-2 text-cyan-400 hover:text-cyan-300 truncate"
-                    >
-                      <span className="truncate">{src.title}</span>
-                      <ExternalLink className="w-3 h-3 shrink-0" />
-                    </a>
-                  ))}
+                  {twin.opportunitySearchSources
+                    .map((src) => ({ ...src, safeUri: sanitizeExternalUrl(src.uri) }))
+                    .filter((src): src is typeof src & { safeUri: string } => Boolean(src.safeUri))
+                    .map((src) => (
+                      <a
+                        key={src.safeUri}
+                        href={src.safeUri}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex items-center justify-between gap-2 text-cyan-400 hover:text-cyan-300 truncate"
+                      >
+                        <span className="truncate">{src.title}</span>
+                        <ExternalLink className="w-3 h-3 shrink-0" aria-hidden="true" />
+                      </a>
+                    ))}
                 </div>
               </div>
             )}
@@ -741,15 +831,15 @@ export const OpportunitiesPage: React.FC = () => {
                   </div>
                 )}
 
-                {activeOpp.sourceUrl && (
+                {sanitizeExternalUrl(activeOpp.sourceUrl) && (
                   <a
-                    href={activeOpp.sourceUrl}
+                    href={sanitizeExternalUrl(activeOpp.sourceUrl)}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1.5 text-xs font-medium text-cyan-400 hover:text-cyan-300"
                   >
                     <span>Open Original Posting</span>
-                    <ExternalLink className="w-3.5 h-3.5" />
+                    <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
                   </a>
                 )}
 
@@ -903,6 +993,84 @@ export const OpportunitiesPage: React.FC = () => {
                   </div>
                 )}
               </div>
+
+              {/* Company & Industry Insights */}
+              {(() => {
+                const companyReport =
+                  twin.companyInsights?.[activeOpp.id] ||
+                  twin.companyInsights?.[`${activeOpp.organization}::${activeOpp.title}`];
+                return (
+                  <div className="p-6 rounded-xl bg-[#0E1525] border border-slate-800/90 space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="space-y-1">
+                        <div className="text-xs font-medium text-cyan-400 flex items-center gap-1.5">
+                          <Building2 className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>Company &amp; Industry Intelligence</span>
+                        </div>
+                        <h4 className="text-sm font-semibold text-slate-100">
+                          Insights for {activeOpp.organization} · {activeOpp.title}
+                        </h4>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={insightLoading}
+                        onClick={handleGenerateCompanyInsights}
+                        className="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-60 text-xs font-semibold text-slate-100 flex items-center gap-1.5 whitespace-nowrap"
+                      >
+                        {insightLoading ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                        ) : (
+                          <Building2 className="w-3.5 h-3.5" aria-hidden="true" />
+                        )}
+                        <span>
+                          {companyReport ? 'Refresh Company Insights' : 'Load Company & Industry Insights'}
+                        </span>
+                      </button>
+                    </div>
+
+                    {companyReport && (
+                      <div className="pt-3 border-t border-slate-800/80 space-y-3 text-xs">
+                        <p className="text-slate-300 leading-relaxed">{companyReport.demandOutlook}</p>
+                        <div className="text-cyan-300 font-medium">
+                          Compensation Benchmark: {companyReport.compensationBenchmark}
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                          <div>
+                            <div className="font-semibold text-slate-200 mb-1">
+                              Core Stack &amp; Priorities
+                            </div>
+                            <ul className="space-y-1 text-slate-400">
+                              {companyReport.keyTechStack.map((item) => (
+                                <li key={item}>· {item}</li>
+                              ))}
+                            </ul>
+                          </div>
+                          <div>
+                            <div className="font-semibold text-slate-200 mb-1">
+                              Interview Focus &amp; Hiring Bar
+                            </div>
+                            <ul className="space-y-1 text-slate-400">
+                              {companyReport.interviewFocus.map((sig) => (
+                                <li key={sig}>· {sig}</li>
+                              ))}
+                            </ul>
+                          </div>
+                        </div>
+                        <div className="p-3 rounded-lg bg-[#070B14] border border-slate-800">
+                          <div className="font-semibold text-indigo-300 mb-1">
+                            Interview Prep Tips for {companyReport.companyOrSector}
+                          </div>
+                          <ul className="space-y-1 text-slate-300">
+                            {companyReport.preparationTips.map((tip) => (
+                              <li key={tip}>· {tip}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
             </div>
           )}
         </div>

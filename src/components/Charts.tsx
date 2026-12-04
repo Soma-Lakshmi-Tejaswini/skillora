@@ -84,13 +84,20 @@ export const SkillProgressBars: React.FC<{ skills: SkillRecord[]; maxItems?: num
             <div className="flex items-center justify-between gap-3 text-xs">
               <div className="flex items-center gap-2 min-w-0">
                 <span className="font-medium text-slate-200 truncate">{skill.name}</span>
-                <span className="text-slate-500 whitespace-nowrap">· {skill.source}</span>
+                <span className="text-slate-400 whitespace-nowrap">· {skill.source}</span>
               </div>
               <span className="font-mono font-medium text-slate-300 tabular-nums shrink-0">
                 {skill.level}%
               </span>
             </div>
-            <div className="h-2 w-full rounded-full bg-slate-800/90 overflow-hidden">
+            <div
+              role="progressbar"
+              aria-valuenow={Math.round(skill.level)}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-label={`${skill.name} proficiency`}
+              className="h-2 w-full rounded-full bg-slate-800/90 overflow-hidden"
+            >
               <div
                 className={`h-full rounded-full ${barColor}`}
                 style={{
@@ -164,7 +171,7 @@ export const JourneyLineChart: React.FC<{ events: JourneyEvent[] }> = ({ events 
               <text
                 x={6}
                 y={y + 4}
-                fill="#64748B"
+                fill="#94A3B8"
                 fontSize="10"
                 fontFamily="JetBrains Mono, monospace"
               >
@@ -264,7 +271,11 @@ export const WeeklyMonthlyProgressChart: React.FC<{
   const maxCount = Math.max(...buckets.map((b) => b.count), 1);
 
   return (
-    <div className="space-y-3">
+    <div
+      className="space-y-3"
+      role="img"
+      aria-label={`${timeframe === 'weekly' ? 'Weekly' : 'Monthly'} milestone activity chart`}
+    >
       <div
         className="grid gap-3 items-end h-36 pt-4"
         style={{ gridTemplateColumns: `repeat(${bucketCount}, minmax(0, 1fr))` }}
@@ -290,7 +301,7 @@ export const WeeklyMonthlyProgressChart: React.FC<{
           );
         })}
       </div>
-      <p className="text-[11px] text-slate-500">
+      <p className="text-[11px] text-slate-400">
         Counts reflect real saved milestones, challenges, projects, resume updates, and applications in your Digital Twin.
       </p>
     </div>

@@ -46,7 +46,7 @@ const DiscoveryResultSection: React.FC<{
               {discovery.personalityArchetype}
             </h3>
           </div>
-          <span className="text-xs text-slate-500">
+          <span className="text-xs text-slate-400">
             Updated {new Date(discovery.completedAt).toLocaleDateString()}
           </span>
         </div>
@@ -227,7 +227,7 @@ const DiscoveryResultSection: React.FC<{
 
               <div className="flex flex-wrap items-center justify-between gap-2 pt-2 text-xs text-slate-400">
                 <span>Core skills: {rec.coreSkills.join(' · ')}</span>
-                <span className="text-slate-500">{rec.entryOutlook}</span>
+                <span className="text-slate-400">{rec.entryOutlook}</span>
               </div>
             </div>
           );
@@ -475,10 +475,11 @@ export const DiscoveryStuckPage: React.FC = () => {
               >
                 <input
                   type="text"
+                  aria-label="Your career discovery answer"
                   value={answerInput}
                   onChange={(e) => setAnswerInput(e.target.value)}
                   placeholder="Or describe your thoughts in your own words..."
-                  className="flex-1 px-4 py-2.5 rounded-lg bg-[#070B14] border border-slate-800 text-sm text-slate-100 placeholder:text-slate-600 focus:outline-none focus:border-indigo-500"
+                  className="flex-1 px-4 py-2.5 rounded-lg bg-[#070B14] border border-slate-800 text-sm text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-indigo-500"
                 />
                 <button
                   type="submit"
@@ -723,6 +724,7 @@ export const DiscoveryClearPage: React.FC = () => {
             <div className="flex gap-2 pt-1">
               <input
                 type="text"
+                aria-label="Add a custom career role"
                 value={customRole}
                 onChange={(e) => setCustomRole(e.target.value)}
                 onKeyDown={(e) => {
@@ -867,7 +869,7 @@ export const DiscoveryClearPage: React.FC = () => {
         <div className="lg:col-span-7">
           {!discovery ? (
             <div className="p-10 rounded-xl bg-[#0E1525] border border-dashed border-slate-800 text-center space-y-2">
-              <Compass className="w-8 h-8 text-slate-500 mx-auto" />
+              <Compass className="w-8 h-8 text-slate-400 mx-auto" />
               <h3 className="text-sm font-semibold text-slate-200">
                 Complete the Role Assessment to See Your Best Career Paths
               </h3>

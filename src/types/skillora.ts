@@ -316,11 +316,20 @@ export interface GroundedSourceLink {
   uri: string;
 }
 
+export type OpportunityKind =
+  | 'Internship'
+  | 'Fresher Job'
+  | 'Entry-Level Job'
+  | 'Hackathon'
+  | 'Competition'
+  | 'Scholarship'
+  | 'Workshop';
+
 export interface OpportunityItem {
   id: string;
   title: string;
   organization: string;
-  opportunityType: 'Internship' | 'Fresher Job' | 'Entry-Level Job';
+  opportunityType: OpportunityKind;
   category: string;
   location: string;
   workMode: Exclude<WorkMode, 'Any'>;
@@ -541,6 +550,82 @@ export interface AgentExecutionRecord {
   lastRunAt?: string;
 }
 
+export type EducationStage =
+  | 'Class 10'
+  | 'Intermediate (11th-12th)'
+  | 'Undergraduate'
+  | 'Graduate';
+
+export interface StreamPathOption {
+  streamName: string;
+  fitScore: number;
+  summary: string;
+  recommendedSubjects: string[];
+  targetDegrees: string[];
+  emergingCareers: string[];
+  recommendedCertifications: string[];
+}
+
+export interface StreamExplorerResult {
+  educationStage: EducationStage;
+  favoriteSubjects: string[];
+  careerAspiration: string;
+  recommendations: StreamPathOption[];
+  guidanceNote: string;
+  generatedAt: string;
+}
+
+export interface LinkedInEnhancement {
+  headline: string;
+  aboutSummary: string;
+  featuredSkills: string[];
+  experienceBullets: string[];
+  profileChecklist: string[];
+  networkingTip: string;
+  generatedAt: string;
+}
+
+export interface OpenSourceRepoSuggestion {
+  repoName: string;
+  focusArea: string;
+  starterTask: string;
+  techStack: string[];
+  whyItFits: string;
+}
+
+export interface ProjectDocBundle {
+  readmeMarkdown: string;
+  openSourceMatches: OpenSourceRepoSuggestion[];
+  generatedAt: string;
+}
+
+export interface CompanyInsightReport {
+  companyOrSector: string;
+  roleTitle: string;
+  demandOutlook: string;
+  keyTechStack: string[];
+  interviewFocus: string[];
+  preparationTips: string[];
+  compensationBenchmark: string;
+  generatedAt: string;
+}
+
+export interface WeeklyActionItem {
+  id: string;
+  category: 'Learning' | 'Project' | 'Opportunity' | 'Identity';
+  title: string;
+  durationLabel: string;
+  targetPage: PageId;
+  completed: boolean;
+}
+
+export interface WeeklyCareerActionPlan {
+  weekLabel: string;
+  focusSummary: string;
+  items: WeeklyActionItem[];
+  generatedAt: string;
+}
+
 export interface StudentTwin {
   id: string;
   email: string;
@@ -549,6 +634,7 @@ export interface StudentTwin {
   openToCollaborate: boolean;
   contactShareConsent?: boolean;
   education: string;
+  educationStage?: EducationStage;
   degree: string;
   year: string;
   experienceLevel: ExperienceLevel;
@@ -560,6 +646,7 @@ export interface StudentTwin {
   skills: SkillRecord[];
   officialCertifications: CertificationRecord[];
   discoveryResult: DiscoveryResult | null;
+  streamExplorerResult?: StreamExplorerResult | null;
   simulationResult: SimulationResult | null;
   skillGapReport: SkillGapReport | null;
   roadmap: LearningRoadmap | null;
@@ -567,8 +654,10 @@ export interface StudentTwin {
   challengeHistory: ChallengeEvaluation[];
   projects: LabProject[];
   projectSuggestions?: ProjectSuggestionItem[];
+  projectDocs?: Record<string, ProjectDocBundle>;
   portfolio: PortfolioProfile | null;
   resumeProfile?: ResumeProfile | null;
+  linkedinProfile?: LinkedInEnhancement | null;
   coverLetters?: CoverLetterRecord[];
   shareSlug?: string;
   isPubliclyShared?: boolean;
@@ -576,12 +665,14 @@ export interface StudentTwin {
   opportunitySearchRole?: string;
   opportunitySearchSources: GroundedSourceLink[];
   opportunityAnalyses: Record<string, OpportunityMatchAnalysis>;
+  companyInsights?: Record<string, CompanyInsightReport>;
   applications: ApplicationRecord[];
   interviewHistory: InterviewEvaluation[];
   journeyLog: JourneyEvent[];
   teamProposals: TeamFormationProposal[];
   teamInvitations?: TeamInvitation[];
   mentorHistory: MentorMessage[];
+  weeklyActionPlan?: WeeklyCareerActionPlan | null;
   notifications?: SmartAlert[];
   alertPreferences?: AlertPreferences;
   agentExecutionLogs?: AgentExecutionRecord[];

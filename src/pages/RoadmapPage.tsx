@@ -288,7 +288,7 @@ export const RoadmapPage: React.FC = () => {
 
       {!roadmap ? (
         <div className="p-10 rounded-xl bg-[#0E1525] border border-dashed border-slate-800 text-center space-y-3">
-          <Calendar className="w-8 h-8 text-slate-500 mx-auto" />
+          <Calendar className="w-8 h-8 text-slate-400 mx-auto" />
           <h3 className="text-sm font-semibold text-slate-200">No Study Roadmap Active</h3>
           <p className="text-xs text-slate-400 max-w-md mx-auto">
             Generate your personalized roadmap above to unlock structured learning paths, curated study videos, practice sessions, and overall target tracking.
@@ -366,7 +366,7 @@ export const RoadmapPage: React.FC = () => {
                   {roadmap.adaptiveNote}
                 </div>
                 {roadmap.lastAdaptedAt && (
-                  <span className="font-mono text-[11px] text-slate-500">
+                  <span className="font-mono text-[11px] text-slate-400">
                     Adapted {new Date(roadmap.lastAdaptedAt).toLocaleDateString()}
                   </span>
                 )}
@@ -449,12 +449,12 @@ export const RoadmapPage: React.FC = () => {
                             {task.completed ? (
                               <CheckCircle2 className="w-4 h-4 text-emerald-400 mt-0.5 shrink-0" />
                             ) : (
-                              <Circle className="w-4 h-4 text-slate-500 mt-0.5 shrink-0" />
+                              <Circle className="w-4 h-4 text-slate-400 mt-0.5 shrink-0" />
                             )}
                             <div>
                               <div
                                 className={`text-sm font-medium ${
-                                  task.completed ? 'line-through text-slate-500' : 'text-slate-100'
+                                  task.completed ? 'line-through text-slate-400' : 'text-slate-100'
                                 }`}
                               >
                                 {task.title}

@@ -136,7 +136,7 @@ export const SkillPassportPage: React.FC = () => {
               </div>
             </div>
           </div>
-          <p className="text-[11px] text-slate-500">{twin.readiness.disclaimer}</p>
+          <p className="text-[11px] text-slate-400">{twin.readiness.disclaimer}</p>
         </div>
       </div>
 
@@ -242,7 +242,7 @@ export const SkillPassportPage: React.FC = () => {
           </p>
 
           {twin.officialCertifications.length === 0 ? (
-            <p className="text-xs text-slate-500">No external official certifications recorded.</p>
+            <p className="text-xs text-slate-400">No external official certifications recorded.</p>
           ) : (
             <div className="divide-y divide-slate-800/70">
               {twin.officialCertifications.map((cert) => (
@@ -263,6 +263,7 @@ export const SkillPassportPage: React.FC = () => {
               <input
                 type="text"
                 required
+                aria-label="Certificate title"
                 value={certTitle}
                 onChange={(e) => setCertTitle(e.target.value)}
                 placeholder="Certificate Title"
@@ -271,6 +272,7 @@ export const SkillPassportPage: React.FC = () => {
               <input
                 type="text"
                 required
+                aria-label="Certificate issuing organization"
                 value={certIssuer}
                 onChange={(e) => setCertIssuer(e.target.value)}
                 placeholder="Issuing Organization (e.g., AWS, NPTEL)"
@@ -278,6 +280,7 @@ export const SkillPassportPage: React.FC = () => {
               />
               <input
                 type="text"
+                aria-label="Certificate issue date"
                 value={certDate}
                 onChange={(e) => setCertDate(e.target.value)}
                 placeholder="YYYY-MM"
@@ -285,6 +288,7 @@ export const SkillPassportPage: React.FC = () => {
               />
               <input
                 type="text"
+                aria-label="Certificate credential ID"
                 value={certId}
                 onChange={(e) => setCertId(e.target.value)}
                 placeholder="Credential ID (optional)"
@@ -529,6 +533,7 @@ export const PortfolioPage: React.FC = () => {
             <input
               type="text"
               readOnly
+              aria-label="Public portfolio share URL"
               value={shareUrl}
               onFocus={(e) => e.currentTarget.select()}
               className="w-full px-3 py-2 rounded-lg bg-[#070B14] border border-slate-800 font-mono text-xs text-slate-200"
@@ -681,12 +686,14 @@ export const PortfolioPage: React.FC = () => {
               <input
                 type="text"
                 required
+                aria-label="Portfolio project title"
                 value={pTitle}
                 onChange={(e) => setPTitle(e.target.value)}
                 placeholder="Project Title"
                 className="sm:col-span-8 px-3 py-2 rounded bg-[#0E1525] border border-slate-800 text-slate-100"
               />
               <select
+                aria-label="Portfolio project difficulty level"
                 value={pLevel}
                 onChange={(e) => setPLevel(e.target.value as ExperienceLevel)}
                 className="sm:col-span-4 px-3 py-2 rounded bg-[#0E1525] border border-slate-800 text-slate-100"
@@ -698,6 +705,7 @@ export const PortfolioPage: React.FC = () => {
               <textarea
                 rows={2}
                 required
+                aria-label="Portfolio project description"
                 value={pDesc}
                 onChange={(e) => setPDesc(e.target.value)}
                 placeholder="What problem does this project solve and what results did you achieve?"
@@ -705,6 +713,7 @@ export const PortfolioPage: React.FC = () => {
               />
               <input
                 type="text"
+                aria-label="Portfolio project technologies"
                 value={pTech}
                 onChange={(e) => setPTech(e.target.value)}
                 placeholder="Technologies (comma-separated)"
@@ -722,7 +731,7 @@ export const PortfolioPage: React.FC = () => {
 
           {showcasedProjects.length === 0 ? (
             <div className="p-8 rounded-lg bg-[#070B14] border border-dashed border-slate-800 text-center space-y-2">
-              <FolderGit2 className="w-7 h-7 text-slate-500 mx-auto" />
+              <FolderGit2 className="w-7 h-7 text-slate-400 mx-auto" />
               <p className="text-xs text-slate-400">
                 Add a project above or complete and evaluate a project in Project Lab to feature verified case studies here.
               </p>
@@ -749,6 +758,7 @@ export const PortfolioPage: React.FC = () => {
                         <input
                           type="text"
                           required
+                          aria-label="Edit project title"
                           value={editTitle}
                           onChange={(e) => setEditTitle(e.target.value)}
                           className="w-full px-3 py-1.5 rounded bg-[#0E1525] border border-slate-800 text-slate-100"
@@ -756,12 +766,14 @@ export const PortfolioPage: React.FC = () => {
                         <textarea
                           rows={3}
                           required
+                          aria-label="Edit project description"
                           value={editDesc}
                           onChange={(e) => setEditDesc(e.target.value)}
                           className="w-full px-3 py-1.5 rounded bg-[#0E1525] border border-slate-800 text-slate-100"
                         />
                         <input
                           type="text"
+                          aria-label="Edit project technologies"
                           value={editTech}
                           onChange={(e) => setEditTech(e.target.value)}
                           className="w-full px-3 py-1.5 rounded bg-[#0E1525] border border-slate-800 text-slate-100"
